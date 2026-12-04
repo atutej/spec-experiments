@@ -198,25 +198,51 @@ def assistant_mask(ids: list[int]) -> tuple[list[int], int]:
 BATCH = 64
 
 
-def _stats_for_file(job: tuple[str, str, int]) -> tuple[str, list[dict]]:
-    source, path, verify_n = job
-    out, checked, bad = [], 0, 0
-    table = pq.read_table(path)
-    ids_col, text_col = table["id"].to_pylist(), table["text"].to_pylist()
-    src_col = table["source_id"].to_pylist() if "source_id" in table.column_names else [None] * len(ids_col)
-    for start in range(0, len(ids_col), BATCH):
-        texts = text_col[start : start + BATCH]
-        for offset, ids in enumerate(tokenize_texts(texts)):
-            if not ids:  # the original drops empty documents
-                continue
-            mask, turns = assistant_mask(ids)
-            out.append({
-                "id": ids_col[start + offset], "source_id": src_col[start + offset], "n_chars": len(texts[offset]),
-                "n_stored_tokens": len(ids), "n_supervised": sum(mask), "n_assistant": turns,
-                "n_headers": ids.count(START_HEADER), "n_think": ids.count(START_THINK), "n_tool_calls": ids.count(TOOL_CALL),
-                "file": os.path.basename(path),
-            })
-    return source, out
+STATS_SCHEMA = pa.schema([
+    ("id", pa.string()), ("source_id", pa.string()), ("n_chars", pa.int64()), ("n_stored_tokens", pa.int64()),
+    ("n_supervised", pa.int64()), ("n_assistant", pa.int64()), ("n_headers", pa.int64()), ("n_think", pa.int64()),
+    ("n_tool_calls", pa.int64()), ("file", pa.string()),
+])
+
+
+def _stats_file_path(out_dir: str, source: str, path: str) -> Path:
+    return Path(out_dir) / "files" / f"{source.replace('/', '__')}--{Path(path).stem}.parquet"
+
+
+def _stats_for_file(job: tuple[str, str, int, str]) -> tuple[str, str, int]:
+    """Row statistics of one normalized parquet file, streamed one record batch at a time (memory does not grow with the file).
+
+    The result goes to its own parquet file (written under a temp name and renamed), so a run that crashes or hits the time limit keeps
+    every finished file and a rerun skips them. Returns (source, stats file, rows kept)."""
+    source, path, _verify_n, out_dir = job
+    target = _stats_file_path(out_dir, source, path)
+    if target.exists():
+        return source, str(target), pq.ParquetFile(target).metadata.num_rows
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".parquet.tmp")
+    pf = pq.ParquetFile(path)
+    columns = ["id", "text"] + (["source_id"] if "source_id" in pf.schema_arrow.names else [])
+    base, kept = os.path.basename(path), 0
+    with pq.ParquetWriter(tmp, STATS_SCHEMA) as writer:
+        for batch in pf.iter_batches(batch_size=BATCH, columns=columns):
+            ids_col, texts = batch.column("id").to_pylist(), batch.column("text").to_pylist()
+            src_col = batch.column("source_id").to_pylist() if "source_id" in columns else [None] * len(ids_col)
+            out = []
+            for offset, ids in enumerate(tokenize_texts(texts)):
+                if not ids:  # the original drops empty documents
+                    continue
+                mask, turns = assistant_mask(ids)
+                out.append({
+                    "id": ids_col[offset], "source_id": src_col[offset], "n_chars": len(texts[offset]),
+                    "n_stored_tokens": len(ids), "n_supervised": sum(mask), "n_assistant": turns,
+                    "n_headers": ids.count(START_HEADER), "n_think": ids.count(START_THINK), "n_tool_calls": ids.count(TOOL_CALL),
+                    "file": base,
+                })
+            if out:
+                writer.write_table(pa.Table.from_pylist(out, schema=STATS_SCHEMA))
+                kept += len(out)
+    tmp.rename(target)
+    return source, str(target), kept
 
 
 def verify_masks(source, n: int) -> str:
@@ -264,19 +290,28 @@ def cmd_stats(args) -> None:
     jobs, missing = [], []
     for name in selected_sources(sources_arg(args)):
         files = normalized_files(registry[name])
-        (jobs.extend((name, f, 0) for f in files) if files else missing.append(name))
+        (jobs.extend((name, f, 0, str(out_dir)) for f in files) if files else missing.append(name))
     print(f"stats: {len(jobs)} files from {len({j[0] for j in jobs})} sources; not fetched yet: {len(missing)} {missing[:3]}", flush=True)
-    rows: dict[str, list[dict]] = {}
+    done_files = sum(_stats_file_path(str(out_dir), j[0], j[1]).exists() for j in jobs)
+    print(f"stats: {done_files} of {len(jobs)} files already have stats (a rerun skips them)", flush=True)
+    parts: dict[str, list[str]] = {}
     with ProcessPoolExecutor(args.workers) as pool:
-        for i, (source, part) in enumerate(pool.map(_stats_for_file, jobs, chunksize=1), 1):
-            rows.setdefault(source, []).extend(part)
+        for i, (source, stats_file, _kept) in enumerate(pool.map(_stats_for_file, jobs, chunksize=1), 1):
+            parts.setdefault(source, []).append(stats_file)
             if i % 50 == 0:
                 print(f"  {i}/{len(jobs)} files", flush=True)
-    for source, part in rows.items():
-        pq.write_table(pa.Table.from_pylist(part), out_dir / (source.replace("/", "__") + ".parquet"))
-    print(f"wrote {len(rows)} per-source stats files to {out_dir}")
+    # One stats file per source, as `select` reads them: the per-file files concatenated in job order, a batch at a time.
+    for source, files in parts.items():
+        target = out_dir / (source.replace("/", "__") + ".parquet")
+        tmp = target.with_suffix(".parquet.tmp")
+        with pq.ParquetWriter(tmp, STATS_SCHEMA) as writer:
+            for f in files:
+                for batch in pq.ParquetFile(f).iter_batches(batch_size=65536):
+                    writer.write_batch(batch)
+        tmp.rename(target)
+    print(f"wrote {len(parts)} per-source stats files to {out_dir}")
     if args.verify_masks:
-        for name in rows:
+        for name in parts:
             print(f"  mask check {name}: {verify_masks(registry[name], args.verify_masks)}")
 
 
@@ -381,16 +416,18 @@ def _write_job(job: dict) -> dict:
         for f in job_dir.iterdir():
             f.unlink()
     job_dir.mkdir(parents=True, exist_ok=True)
-    table = pq.read_table(job["path"], columns=["id", "text"])
     value_set = pq.read_table(job["ids_file"])["id"]
-    table = table.filter(pc.is_in(table["id"], value_set=value_set))
     L, nb = job["seq_length"], job["n_buckets"]
     stats = collections.Counter()
     freq = np.zeros(EXPECTED_VOCAB_SIZE, dtype=np.int64)
     buffers, buffered, counter = collections.defaultdict(list), 0, [0]
-    row_ids, texts = table["id"].to_pylist(), table["text"].to_pylist()
-    for start in range(0, len(texts), BATCH):
-        for k, ids in enumerate(tokenize_texts(texts[start : start + BATCH])):
+    # Stream the file one record batch at a time (memory does not grow with the file), keeping only the selected rows.
+    for batch in pq.ParquetFile(job["path"]).iter_batches(batch_size=BATCH, columns=["id", "text"]):
+        batch = batch.filter(pc.is_in(batch.column("id"), value_set=value_set))
+        if batch.num_rows == 0:
+            continue
+        row_ids, texts = batch.column("id").to_pylist(), batch.column("text").to_pylist()
+        for k, ids in enumerate(tokenize_texts(texts)):
             stats["rows_in"] += 1
             if not ids:
                 stats["dropped_empty"] += 1
@@ -405,7 +442,7 @@ def _write_job(job: dict) -> dict:
                 continue
             ids_a, mask_a = np.asarray(ids, dtype=np.int32), np.asarray(mask, dtype=np.int8)
             freq += np.bincount(ids_a[mask_a == 1], minlength=EXPECTED_VOCAB_SIZE)
-            buffers[_bucket_of(row_ids[start + k], nb)].append((ids_a, mask_a))
+            buffers[_bucket_of(row_ids[k], nb)].append((ids_a, mask_a))
             stats["rows_kept"] += 1; stats["tokens_kept"] += len(ids_a); stats["tokens_supervised"] += int(mask_a.sum())
             buffered += len(ids_a)
             if buffered >= FLUSH_TOKENS:

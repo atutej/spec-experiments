@@ -344,7 +344,9 @@ def cmd_select(args) -> None:
         rows = loaded[name]
         store_tokens = sum(r["n_stored_tokens"] for r in rows)
         # whole: the allocation is packed positions (>= source tokens), so the target is the source's own token total (every row); --rows still samples
-        target = store_tokens if (SELECTION == "whole" and not args.rows) else allocated * scale
+        # whole: every row, except a source whose store is larger than its allocation (the original built those stores as budget-sized
+        # samples, e.g. nemotron_sft_v3/science_v2/{so,rqa,syn_mcq}); those get a seeded random sample up to the allocation.
+        target = min(store_tokens, allocated) if (SELECTION == "whole" and not args.rows) else allocated * scale
         random.Random(f"{args.seed}:{name}").shuffle(rows)
         chosen, total = [], 0
         for r in rows:
@@ -353,7 +355,8 @@ def cmd_select(args) -> None:
             chosen.append(r["id"])
             total += r["n_stored_tokens"]
         if SELECTION == "whole":   # allocations are packed positions (>= source tokens): every row is taken, once
-            status = f"whole source taken ({store_tokens / allocated:.3f} of its packed-position allocation)"
+            status = (f"whole source taken ({store_tokens / allocated:.3f} of its packed-position allocation)" if store_tokens <= allocated
+                      else f"CAPPED at the allocation: {total / 1e6:.1f}M of {store_tokens / 1e6:.1f}M store tokens ({len(chosen):,} of {len(rows):,} rows)")
         else:
             status = ("BELOW ALLOCATION (the original would have raised: allocates more tokens than the store has)"
                       if store_tokens < allocated else "exact match: whole store taken" if store_tokens == allocated else "ok")
@@ -485,6 +488,13 @@ def _guard(selection: dict, allocations: dict[str, int]) -> list[str]:
     missing = sorted(set(allocations) - set(selection))
     if missing:
         problems.append(f"{len(missing)} of {len(allocations)} sources have no selection, e.g. {missing[:3]}")
+    if SELECTION == "whole":
+        # Allocations are packed positions, at or above a source's own tokens, so "below the allocation" is normal here. What must hold:
+        # every source contributes min(store tokens, allocation) tokens (the whole store, or a budget-sized sample if the store is larger).
+        short = sorted(n for n, v in selection.items() if v["selected_tokens"] < min(v["store_tokens"], v["allocated_tokens"]))
+        if short:
+            problems.append(f"{len(short)} sources selected fewer tokens than min(store, allocation), e.g. {short[:3]}")
+        return problems
     below = sorted(n for n, v in selection.items() if v["store_tokens"] < v["allocated_tokens"])
     if below:
         problems.append(f"{len(below)} sources are below their allocation, e.g. {below[:3]}")

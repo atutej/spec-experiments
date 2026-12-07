@@ -4,10 +4,11 @@
 #SBATCH -N 2
 #SBATCH --exclusive
 #SBATCH -A ASC26088
-#SBATCH -o /scratch/09749/atutej/marin_speculator/logs/slurm/%x-%j.out
+#SBATCH -o slurm-%x-%j.out   # lands in the folder you submit from
 set -uo pipefail
-EXP=/scratch/09749/atutej/marin_speculator/spec-experiments/pipelines/speculator_training/experiments/dspark_grug-layers6-taps5-grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_targetgen
-RUN_WORK_DIR=${GRUG6T5_DATAKIT_TG_WORK_DIR:-/scratch/09749/atutej/marin_speculator/runs/grug_dspark_drdoom_grug6t5_datakit_targetgen281k}   # NOT named WORK: that is TACC's $WORK
+EXP=${EXP_DIR:-${SLURM_SUBMIT_DIR:-$PWD}}   # sbatch runs a copy of this file: submit from the experiment folder, or set EXP_DIR
+[[ -f "$EXP/settings.sh" ]] || { echo "cannot find the experiment folder (no settings.sh in $EXP): submit from it, or set EXP_DIR" >&2; exit 1; }
+RUN_WORK_DIR=${GRUG6T5_DATAKIT_TG_WORK_DIR:-$(cd "$EXP/../../../../.." && pwd)/runs/grug_dspark_drdoom_grug6t5_datakit_targetgen281k}   # NOT named WORK: that is TACC's $WORK
 if [[ -e "$RUN_WORK_DIR/checkpoints/epoch0_end" ]]; then echo "epoch0_end exists: training is complete, nothing to do"; exit 0; fi
 # An interrupted save (the previous job was killed mid-save at its time limit) leaves checkpoint-<step>.tmp: move it aside (never delete) so neither the milestone copy nor the resume can pick it up.
 for t in "$RUN_WORK_DIR"/checkpoints/checkpoint-*.tmp; do [[ -d "$t" ]] || continue; mkdir -p "$RUN_WORK_DIR/incomplete" && mv "$t" "$RUN_WORK_DIR/incomplete/$(basename "$t").job${SLURM_JOB_ID:-x}" && echo "moved the interrupted save aside: $(basename "$t")"; done
@@ -21,4 +22,4 @@ srun --nodes="${SLURM_NNODES:-2}" --ntasks-per-node=1 bash -c 'echo "$(hostname)
 export EXP_DIR_OVERRIDE="$EXP"
 NODE_ROLE=1 bash "$EXP/vista/run_regen.sh" merge || exit 1   # NODE_ROLE=1: this node only, no srun fan-out; skipped when DATA_DIR already holds the merge of these parts
 export EXP_DIR_OVERRIDE="$EXP"
-exec bash /scratch/09749/atutej/marin_speculator/spec-experiments/pipelines/speculator_training/experiments/dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw/vista/run_2node_ddp.sh train
+exec bash "$EXP/../dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw/vista/run_2node_ddp.sh" train

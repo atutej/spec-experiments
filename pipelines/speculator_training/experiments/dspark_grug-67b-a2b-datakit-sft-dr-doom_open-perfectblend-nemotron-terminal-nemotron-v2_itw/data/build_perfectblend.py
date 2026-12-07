@@ -22,11 +22,16 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-DATAKIT_BUILD = (
-    "/scratch/09749/atutej/marin_speculator/spec-experiments/pipelines/speculator_training/experiments/"
-    "dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw/data/build_datakit_sft_mix.py"
-)
-SOURCE_GLOB = "/scratch/09749/atutej/marin_speculator/cache/hf/hub/datasets--mlabonne--open-perfectblend/snapshots/*/data/train-*.parquet"
+# The Datakit SFT mix builder, a sibling experiment in this repo (this file is <experiments>/<this experiment>/data/build_perfectblend.py).
+DATAKIT_BUILD = str(Path(__file__).resolve().parents[2] / "dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw" / "data" / "build_datakit_sft_mix.py")
+SOURCE_REPO = "mlabonne/open-perfectblend"   # a public dataset: downloaded into the Hugging Face cache (HF_HOME) when it is not there yet
+
+
+def source_files():
+    from huggingface_hub import snapshot_download
+
+    root = snapshot_download(SOURCE_REPO, repo_type="dataset", allow_patterns=["data/train-*.parquet"])
+    return sorted(glob.glob(f"{root}/data/train-*.parquet"))
 ROLES = {"human": "user", "gpt": "assistant"}
 SOURCE_NAME = "open-perfectblend"
 
@@ -118,7 +123,7 @@ def main():
         raise SystemExit(f"refusing: {out} exists")
     datakit = load_datakit()
     datakit.verify_tokenizer()
-    files = sorted(glob.glob(SOURCE_GLOB))
+    files = source_files()
     assert len(files) == 6, f"expected 6 parquet shards of open-perfectblend, found {len(files)}: {files}"
     print(f"{len(files)} source shards; work dir {work}", flush=True)
 

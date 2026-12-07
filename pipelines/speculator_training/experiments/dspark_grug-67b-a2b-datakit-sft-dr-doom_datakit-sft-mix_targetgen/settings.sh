@@ -5,7 +5,7 @@ ITW_EXP="$(cd "$EXP_DIR/../dspark_grug-67b-a2b-datakit-sft_datakit-sft-mix_itw" 
 source "$ITW_EXP/settings.sh"
 
 MODEL="open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21-dr-doom"   # the target: rollouts (regen), hidden states, lm_head / gated final norm. NOT the 09.21 model.
-SOURCE_DATA="/scratch/09749/atutej/marin_datakit/dataset_seq${SEQ_LENGTH}"   # the Datakit rows (token ids + loss mask) whose conversations are replayed; READ ONLY here
+SOURCE_DATA="${DATAKIT_DATASET:-$PROJECT_ROOT/../marin_datakit/dataset_seq${SEQ_LENGTH}}"   # the Datakit rows (token ids + loss mask) whose conversations are replayed; READ ONLY here
 
 # ---- the fresh work dir: assigned outright, never an environment default (the old runs' dirs are guarded below) ----
 WORK_DIR="$PROJECT_ROOT/runs/grug_dspark_drdoom_targetgen"

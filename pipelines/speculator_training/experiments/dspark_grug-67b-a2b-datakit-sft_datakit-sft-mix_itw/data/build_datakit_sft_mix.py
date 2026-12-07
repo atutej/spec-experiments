@@ -3,7 +3,7 @@
 Runs in the Marin datakit env, with Marin at 82620ad62bbe23b9b12a89d656c24e6f80aff91a (see plan_datakit_sft_mix.py):
     export MARIN_PREFIX=<big scratch dir>   # where Datakit writes raw/, processed-chat/, normalized-chat/, rendered/, normalized/
     export HF_TOKEN=$HUG_TOKEN HF_HOME=<scratch dir>
-    PY=/scratch/09749/atutej/marin_datakit/venv/bin/python
+    PY=<workspace>/envs/datakit/bin/python      # built from nothing by tools/datakit_env/setup_datakit_env.sh
     $PY -I data/build_datakit_sft_mix.py fetch  [--sources A B ... | --sources-file F] [--max-concurrent 8] [--dry-run]
     $PY -I data/build_datakit_sft_mix.py stats  --out stats/ [--sources ... | --sources-file F] [--workers 64] [--verify-masks 200]
     $PY -I data/build_datakit_sft_mix.py shards --n 2 --out-dir shards/   # split the 203 sources into balanced source lists for several nodes
@@ -55,7 +55,9 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-MIX = "/scratch/09749/atutej/marin_datakit/marin/experiments/grug_sft/special_token_1000_mix.json"
+# The mix lives in the datakit Marin checkout that tools/datakit_env/setup_datakit_env.sh clones (DATAKIT_HOME, default <workspace>/datakit_env).
+DATAKIT_HOME = Path(os.environ.get("DATAKIT_HOME", Path(__file__).resolve().parents[6] / "datakit_env"))
+MIX = str(DATAKIT_HOME / "marin" / "experiments" / "grug_sft" / "special_token_1000_mix.json")
 TOKENIZER_REPO = "open-athena/Grug-67B-A2B-Datakit-SFT-262K-2026.09.21"
 EXPECTED_VOCAB_SIZE = 128256
 # Same reserved ids experiments/datakit/sft_chat_tokenize.py verifies for the tokenizer it tokenizes with.
@@ -602,7 +604,7 @@ def main() -> None:
     p.add_argument("--out-dir", required=True)
     p.add_argument("--only-todo", action="store_true", help="resume: split only the sources that still need fetch or stats")
     p.add_argument("--tag", default="", help="suffix for the list files, so a resume does not overwrite the first split")
-    p.add_argument("--stats-dir", default="/scratch/09749/atutej/marin_datakit/stats")
+    p.add_argument("--stats-dir", default=str(DATAKIT_HOME / "stats"))
     p.add_argument("--paths-file", default=str(Path(__file__).with_name("normalized_paths.json")), help="cached output paths (`paths` subcommand); avoids importing Marin")
     p.set_defaults(fn=cmd_shards)
     p = sub.add_parser("paths")

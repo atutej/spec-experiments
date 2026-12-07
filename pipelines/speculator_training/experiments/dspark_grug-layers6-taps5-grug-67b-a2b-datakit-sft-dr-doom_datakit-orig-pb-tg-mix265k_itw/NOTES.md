@@ -1,0 +1,7 @@
+# Datakit-orig + PB-TG mix, 375k rows (2026-12-06)
+
+Data: `/scratch/09749/atutej/spec_data/datakit_pb_mix265k`, built by `pipelines/datakit_pb_mix/build_mix.py` : 265,000 uniform random rows of the 09.21 Datakit-orig TRAINING shards (the last shard stays held out) + 265,000 uniform random rows of PB-TG (merged, 375,000 rows), shuffled once (seed 0). The last 0.1% of rows (375) is the validation split (train_data_ratio 0.999 in manifest.json). token_freq.pt = supervised-token counts of the mix (the trainer builds the 32k draft vocabulary from it); is_pb.npy flags the PB-TG rows.
+
+Run: the layers6-taps5 recipe, EPOCHS epochs of the mix (MAX_STEPS empty), LR horizon SCHEDULER_TOTAL_STEPS = 382,747 (the 46B-token Datakit-orig schedule, not shortened to the mix), 2 nodes on `gpu`, 12 h limit (the epoch is about 8 h); checkpoint every CKPT_STEPS = 1,000 steps (epoch length estimated from the manifest; the actual interval is printed by the trainer), all kept (SAVE_TOTAL_LIMIT=0). If the job is cut off it resumes from the newest checkpoint with another submit.
+
+Budget (24 h effective, 2026-12-06): 265,000 PB-TG rows x 0.048 h regen per 1k rows (charged on paper) = 12.8 h + one epoch of the 530k-row mix (about 3.9B tokens, about 32.6k steps at 1.2 s) = about 10.9 h + about 0.4 h startup = 24 h. The 375k-row first plan (187,500 each) was 16.7 h. Job time limit 14 h (margin for 1.3 s/step); an interrupted job resumes from the newest checkpoint.

@@ -3,6 +3,8 @@
 #SBATCH -N 2
 #SBATCH --exclusive
 #SBATCH -A ASC26088
-#SBATCH -o /scratch/09749/atutej/marin_speculator/logs/slurm/%x-%j.out
+#SBATCH -o slurm-%x-%j.out   # lands in the folder you submit from
 set -uo pipefail
-exec bash /scratch/09749/atutej/marin_speculator/spec-experiments/pipelines/speculator_training/experiments/dspark_grug-67b-a2b-datakit-sft-dr-doom_datakit-sft-mix_targetgen/vista/run_regen.sh "$@"
+EXP=${EXP_DIR:-${SLURM_SUBMIT_DIR:-$PWD}}   # sbatch runs a copy of this file: submit from the experiment folder, or set EXP_DIR
+[[ -f "$EXP/settings.sh" ]] || { echo "cannot find the experiment folder (no settings.sh in $EXP): submit from it, or set EXP_DIR" >&2; exit 1; }
+exec bash "$EXP/vista/run_regen.sh" "$@"

@@ -41,7 +41,7 @@ if [[ ! -d "$PIN" ]]; then
 fi
 # swebench = SWE-bench Verified with Terminus-2 (not the policy's mini-swe-agent, which runs inside the sandbox and would need a public endpoint): the ot-tblite Terminus-2 config
 # with its dataset replaced by the policy's swebench-verified one.
-CFG=$PIN/harbor-configs/$( case $BENCH in tb2) echo tb2-recovery;; *) echo ot-tblite-recovery;; esac ).yaml
+CFG=$PIN/harbor-configs/$( case $BENCH in tb2) echo tb2-recovery;; ds1000) echo ds-1000-local;; *) echo ot-tblite-recovery;; esac ).yaml
 SWE_CFG=$PIN/harbor-configs/swebench-verified.yaml
 [[ -f "$CFG" ]] || { echo "no Harbor config $CFG"; exit 1; }
 
@@ -90,6 +90,9 @@ src, dst, model, bench, swe_cfg = sys.argv[1:6]
 cfg = yaml.safe_load(open(src))
 if bench == "swebench":
     cfg["datasets"] = yaml.safe_load(open(swe_cfg))["datasets"]   # swebench-verified@1.0 with the pinned registry_url
+elif bench == "swebench-ml":
+    reg = yaml.safe_load(open(swe_cfg))["datasets"][0]["registry_url"]   # the same pinned registry, dataset swebench_multilingual@1.0
+    cfg["datasets"] = [{"name": "swebench_multilingual", "version": "1.0", "registry_url": reg}]
 # hosted_vllm needs a complete model_info. Marin resolves it as Harbor's defaults < the served model's limits < the policy's own model_info (marin.evaluation.harbor.agent_context.
 # reconciled_model_info); the Dr. Doom model config sets no generation.max_gen_toks, so max_output_tokens stays at the default, and the policy's max_input_tokens (32768) wins.
 DEFAULTS = {"max_input_tokens": 32768, "max_output_tokens": 8192, "input_cost_per_token": 0.0, "output_cost_per_token": 0.0}

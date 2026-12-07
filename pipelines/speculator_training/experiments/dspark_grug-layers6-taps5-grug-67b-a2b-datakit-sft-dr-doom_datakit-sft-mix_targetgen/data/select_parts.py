@@ -9,7 +9,8 @@ so the subset keeps the two shards' halves of the sampled rows balanced. The mer
 import argparse, json, random, re, shutil
 from pathlib import Path
 
-ROOT = Path("/scratch/09749/atutej/marin_speculator/runs")
+import os
+ROOT = Path(os.environ.get("RUNS") or Path(__file__).resolve().parents[6] / "runs")   # <workspace>/runs, or RUNS
 SRC = ROOT / "grug_dspark_drdoom_targetgen" / "regen_parts"
 DST = ROOT / "grug_dspark_drdoom_grug6t5_datakit_targetgen281k" / "regen_parts"
 

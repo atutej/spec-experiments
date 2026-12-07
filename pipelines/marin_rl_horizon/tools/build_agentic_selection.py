@@ -1,10 +1,11 @@
 """Build the agentic selection for train-medium-agentic: half agentic tasks, half non-agentic prompts, fixed seed.
 
-    build_agentic_selection.py POOL_DIR STANDIN_TRAIN OUT_DIR
+    build_agentic_selection.py POOL_DIR STANDIN_TRAIN OUT_DIR [TRAIN_ROWS [CALIBFORGE_ROWS]]
 
 POOL_DIR holds the migrated pool (migrate_taskspec.py output): swesmith/ and calibforge-shared/ with train and validation
 parquet. STANDIN_TRAIN is the stand-in prompts file (build_standin_tasks.py). OUT_DIR gets train.parquet, validation.parquet
-and manifest.json.
+and manifest.json. TRAIN_ROWS (default 3,200) sets the size; CALIBFORGE_ROWS (default all of its train tasks) the terminal
+tasks in it, which the smoke test uses to build 8 rows: 4 agentic (2 terminal, 2 SWE-smith) and 4 OpenScience.
 
 The recipe composes each batch from half agentic and half non-agentic tasks (rl_agentic_recipe._BATCH_MIX), and a step takes
 64 prompts, so 3,200 train rows are 50 steps of one pass. The agentic half is all of CalibForge-shared's train tasks (the only
@@ -28,7 +29,6 @@ from taskcompendium.models import TaskSpec, upgrade_task_payload
 SEED = 20261127
 STEPS, PROMPTS_PER_STEP = 50, 64
 TRAIN_ROWS = STEPS * PROMPTS_PER_STEP
-AGENTIC_ROWS = NON_AGENTIC_ROWS = TRAIN_ROWS // 2
 
 
 def read(path: Path) -> list[dict]:
@@ -47,17 +47,20 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def main(pool: Path, standin: Path, out: Path) -> None:
+def main(pool: Path, standin: Path, out: Path, train_rows: int = TRAIN_ROWS, calibforge_rows: int | None = None) -> None:
+    agentic_rows = non_agentic_rows = train_rows // 2
     rng = random.Random(SEED)
     calibforge = read(pool / "calibforge-shared" / "train.parquet")
+    if calibforge_rows is not None:
+        calibforge = rng.sample(calibforge, calibforge_rows)
     swesmith = read(pool / "swesmith" / "train.parquet")
     openscience = [to_current_schema(row) for row in read(standin) if row["source"] == "openscience"]
-    swesmith_rows = AGENTIC_ROWS - len(calibforge)
-    assert 0 < swesmith_rows <= len(swesmith) and NON_AGENTIC_ROWS <= len(openscience)
+    swesmith_rows = agentic_rows - len(calibforge)
+    assert 0 < swesmith_rows <= len(swesmith) and non_agentic_rows <= len(openscience)
     chosen = (
         calibforge
         + rng.sample(swesmith, swesmith_rows)
-        + rng.sample(openscience, NON_AGENTIC_ROWS)
+        + rng.sample(openscience, non_agentic_rows)
     )
     rng.shuffle(chosen)
     validation = read(pool / "swesmith" / "validation.parquet") + read(pool / "calibforge-shared" / "validation.parquet")
@@ -70,7 +73,7 @@ def main(pool: Path, standin: Path, out: Path) -> None:
     for name, rows in (("train", chosen), ("validation", validation)):
         pq.write_table(pa.Table.from_pylist(rows, schema=schema), out / f"{name}.parquet")
     manifest = {
-        "seed": SEED, "steps": STEPS, "prompts_per_step": PROMPTS_PER_STEP,
+        "seed": SEED, "prompts_per_step": PROMPTS_PER_STEP, "steps_of_one_pass": train_rows / PROMPTS_PER_STEP,
         "train_rows": len(chosen), "validation_rows": len(validation),
         "train_by_source": dict(Counter(f"{row['family']}:{row['source']}" for row in chosen)),
         "train_agentic_by_pool": {"calibforge-shared": len(calibforge), "swesmith": swesmith_rows},
@@ -84,6 +87,7 @@ def main(pool: Path, standin: Path, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if not 4 <= len(sys.argv) <= 6:
         raise SystemExit(__doc__)
-    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
+    numbers = [int(value) for value in sys.argv[4:]]
+    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), *numbers)

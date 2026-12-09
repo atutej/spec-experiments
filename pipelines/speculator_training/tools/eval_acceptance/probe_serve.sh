@@ -15,7 +15,7 @@ PROMPTS_DIR=${PROMPTS_DIR:-$ROOT/runs/val_prompts_1024}; OUT=${OUT:?set OUT}; mk
 if [[ -n "${DATASET:-}" ]]; then SRC_ARGS=(--dataset "$DATASET"); else SRC_ARGS=(--prompts-dir "$PROMPTS_DIR" --seqs-file "$OUT/seqs.json"); fi
 for arm in $ARMS; do
     name=${arm%%=*}; draft=${arm#*=}; d="$OUT/$name"; mkdir -p "$d"
-    use_env vllm
+    use_env "${VLLM_ENV:-vllm}"
     SPEC=$(printf '{"model": "%s", "num_speculative_tokens": 8, "method": "dspark", "draft_sample_method": "probabilistic", "rejection_sample_method": "standard"}' "$draft")
     setsid vllm serve "$MODEL" --port "$PORT" --tensor-parallel-size 1 --data-parallel-size 4 --enable-expert-parallel --max-model-len ${MAX_MODEL_LEN:-32768} \
         --gpu-memory-utilization 0.9 --speculative-config "$SPEC" > "$d/server.log" 2>&1 &
@@ -23,9 +23,13 @@ for arm in $ARMS; do
     until curl -sf "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; do
         kill -0 "$PGID" 2>/dev/null || { echo "[$name] server exited" >&2; tail -20 "$d/server.log" >&2; break; }; sleep 10; done
     echo "[$name] ready after ${SECONDS}s"
-    use_env speculators
-    python "$HERE/probe_random_anchor.py" --target "http://127.0.0.1:$PORT" --model "$MODEL" --out "$d/probe.json" ${ROWS:+--rows $ROWS} ${PER_ROW:+--per-row $PER_ROW} ${GEN_MAX_TOKENS:+--gen-max-tokens $GEN_MAX_TOKENS} \
-        "${SRC_ARGS[@]}"
+    use_env "${CLIENT_ENV:-speculators}"
+    for set_ in ${PROMPT_SETS:-default=$PROMPTS_DIR}; do   # PROMPT_SETS="dk=<dir> pb=<dir>": every set on the same server; per-set seqs file, so each set's replies are generated once and shared by the arms
+        sname=${set_%%=*}; sdir=${set_#*=}
+        if [[ -n "${DATASET:-}" ]]; then SRC_ARGS=(--dataset "$DATASET"); else SRC_ARGS=(--prompts-dir "$sdir" --seqs-file "$OUT/seqs_$sname.json"); fi
+        python "$HERE/probe_random_anchor.py" --target "http://127.0.0.1:$PORT" --model "$MODEL" --out "$d/probe_$sname.json" ${ROWS:+--rows $ROWS} ${PER_ROW:+--per-row $PER_ROW} ${GEN_MAX_TOKENS:+--gen-max-tokens $GEN_MAX_TOKENS} \
+            "${SRC_ARGS[@]}" ${PER_PROMPT:+--per-prompt}
+    done
     kill -TERM -- "-$PGID" 2>/dev/null; sleep 20; kill -KILL -- "-$PGID" 2>/dev/null; sleep 10
 done
 echo ALLDONE

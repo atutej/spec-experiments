@@ -1,0 +1,3 @@
+{"source": "perfectblend", "paired": "runs/matched_regen/perfectblend_full/paired", "n": 1358785,
+ "r_train_tok_per_gpuh": 47.5e6, "g_rows_per_gpuh": 2925,
+ "provenance": "r_train: as for datakit; g: measured generation rate of the full 1,358,785-row run (about 3.25 rows/s per node)"}

@@ -23,12 +23,14 @@ orig, tg = lengths(PROJECT_ROOT / inp["paired"]); n = len(orig); assert n == inp
 if inp.get("clip_to_orig"):          # rollout rows cut to the original row's length (build_mix.py does the same cut)
     tg = np.minimum(tg, orig)
 order = np.load(DATA / a.source / "order.npy"); assert len(order) == n
+if inp.get("keep_rows"):             # a smaller source: only the first keep_rows prompts of the scan order (build_mix.py keeps the same rows)
+    order = order[: int(inp["keep_rows"])]
 (DATA / a.source / "selection").mkdir(parents=True, exist_ok=True)
 mixes = []
 for s in a.shares:
     is_roll, t_gen, t_orig = select(orig, tg, order, s); m = t_gen + t_orig
     np.save(DATA / a.source / "selection" / f"share_{s:g}.npy", is_roll)
-    mixes.append(dict(share=s, token_share=t_gen / m, rollout_rows=int(is_roll.sum()), row_share=float(is_roll.mean()), T_gen=int(t_gen), T_orig=int(t_orig), M=int(m)))
-    print(f"share {s:<5g}: realized {t_gen / m:.4f}  rollout rows {int(is_roll.sum()):>9,} ({is_roll.mean():.1%})  M = {m / 1e9:6.3f}B tokens", flush=True)
-(RESULTS / f"shares_{a.source}.json").write_text(json.dumps(dict(source=a.source, N=n, shares=mixes), indent=1))
+    mixes.append(dict(share=s, token_share=t_gen / m, rollout_rows=int(is_roll.sum()), row_share=float(is_roll.sum() / len(order)), T_gen=int(t_gen), T_orig=int(t_orig), M=int(m)))
+    print(f"share {s:<5g}: realized {t_gen / m:.4f}  rollout rows {int(is_roll.sum()):>9,} ({is_roll.sum() / len(order):.1%})  M = {m / 1e9:6.3f}B tokens", flush=True)
+(RESULTS / f"shares_{a.source}.json").write_text(json.dumps(dict(source=a.source, N=n, rows_used=len(order), shares=mixes), indent=1))
 print("wrote", RESULTS / f"shares_{a.source}.json")

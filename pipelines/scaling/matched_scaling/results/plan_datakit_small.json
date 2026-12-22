@@ -1,0 +1,8 @@
+{
+ "source": "datakit_small",
+ "N": 1358785,
+ "cg": 3.7794884952256976e-08,
+ "note": "cg copied from plan_datakit.json; mixes come from shares_datakit_small.json; training prices copied to ct_share_datakit_small.json",
+ "mixes": [],
+ "cells": []
+}

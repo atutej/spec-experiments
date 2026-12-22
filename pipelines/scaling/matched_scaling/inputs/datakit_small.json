@@ -1,0 +1,9 @@
+{
+ "source": "datakit_small",
+ "paired": "runs/matched_regen/datakit_full/paired",
+ "n": 1358785,
+ "r_train_tok_per_gpuh": 47500000.0,
+ "g_rows_per_gpuh": 2790,
+ "provenance": "Datakit paired rows restricted to the first 187,341 prompts (13.8%) of datakit's fixed random scan order, so the original-only pool (1.33B tokens) is used up at about 2.5 epochs at C=96. Because Algorithm 1 scans in that order, every share's mix is the first 187,341 rows of the full datakit mix of that share. Same paired data, prices and generation rate as datakit. r_train: 380M tokens per two-node hour (prior training runs, 120.2k tokens per step at 1.14 s); g: measured generation rate of the full 1,358,785-row run (about 3.1 rows/s per node)",
+ "keep_rows": 187341
+}

@@ -114,6 +114,8 @@ def main() -> None:
     order = np.load(src_dir / "order.npy")
     paired = load_from_disk(str(paths.PROJECT_ROOT / inp["paired"]))
     assert len(is_roll_all) == len(order) == len(paired) == inp["n"], (len(is_roll_all), len(order), len(paired), inp["n"])
+    if inp.get("keep_rows"):                                              # a smaller source: the first keep_rows prompts of the scan order (as plan_shares.py)
+        order = order[: int(inp["keep_rows"])]
     if args.limit:
         order = order[: args.limit]
     is_roll = is_roll_all[order]                                          # per mix row

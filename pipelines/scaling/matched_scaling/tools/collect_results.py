@@ -3,7 +3,7 @@ Writes results/pb_cells.csv (perfectblend) or nem_cells.csv (nemotron_v2) and pr
 import csv, glob, json, re, statistics as st, sys
 from pathlib import Path
 ROOT = Path("/scratch/09749/atutej/marin_speculator"); P = ROOT / "spec-experiments/pipelines/scaling/matched_scaling"; CELLS = ROOT / "runs/scaling/matched_scaling/cells"; EV = ROOT / "runs/scaling/matched_scaling/eval/speedbench"
-SRC = sys.argv[1] if len(sys.argv) > 1 else "perfectblend"; PFX = {"perfectblend": "pb", "nemotron_v2": "nem", "datakit": "dk"}[SRC]
+SRC = sys.argv[1] if len(sys.argv) > 1 else "perfectblend"; PFX = {"perfectblend": "pb", "nemotron_v2": "nem", "datakit": "dk", "datakit_small": "dks"}[SRC]
 cg = json.loads((P / f"results/plan_{SRC}.json").read_text())["cg"]; M = {m["share"]: m for m in json.loads((P / f"results/shares_{SRC}.json").read_text())["shares"]}
 names = [Path(l.strip()).name for f in [f"{PFX}_wave{i}.txt" for i in range(4)] if (CELLS / f).exists() for l in open(CELLS / f) if l.strip()]
 A = {}

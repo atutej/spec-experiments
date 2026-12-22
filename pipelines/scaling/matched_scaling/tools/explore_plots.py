@@ -1,4 +1,5 @@
-"""Exploratory plots across PerfectBlend, Nemotron v2 and Datakit (no fitting). Writes three figures:
+"""Exploratory plots across PerfectBlend, Nemotron v2 and Datakit (no fitting). Datakit here is datakit_small, the first 13.8% of
+Datakit's prompts, so its runs repeat data at large budgets as the other two do. Writes three figures:
 
 A  A vs tokens trained, runs with at most 1 pass over the mix (colour = alpha)
 C  A vs alpha, one line per budget, all runs, star = best alpha
@@ -11,7 +12,7 @@ generated once (repeat passes over the mix add training cost only).  alpha = sha
 
 Input: results/explore_runs.csv, one row per run holding only raw inputs; tokens trained, epochs and alpha are
 computed here, in derive(). By default the plots are drawn from that file alone. With --refresh it is first
-rebuilt from results/{pb,nem,dk}_cells.csv and each run's cell.json, which needs the cell directories.
+rebuilt from results/{pb,nem,dks}_cells.csv and each run's cell.json, which needs the cell directories.
 """
 import csv, json, math, sys
 from pathlib import Path
@@ -24,14 +25,14 @@ from matplotlib.colors import LinearSegmentedColormap, Normalize
 MS = Path(__file__).resolve().parents[1]
 CELLS = Path("/scratch/09749/atutej/marin_speculator/runs/scaling/matched_scaling/cells")
 OUT = MS / "results/figures/explore"; OUT.mkdir(parents=True, exist_ok=True)
-SRC = [("perfectblend", "pb", "PerfectBlend"), ("nemotron_v2", "nem", "Nemotron v2"), ("datakit", "dk", "Datakit")]
+SRC = [("perfectblend", "pb", "PerfectBlend"), ("nemotron_v2", "nem", "Nemotron v2"), ("datakit_small", "dks", "Datakit")]   # Datakit = the repeated version: first 13.8% of prompts (datakit_small)
 
 # Paper style (ICML): full text width 6.75 in, Times-like serif (STIX, embedded as TrueType, no Type 3 fonts).
-# Colour: one palette, viridis (dark purple -> green -> yellow-green), for alpha in plots A and D and for budget C in plot C.
+# Colour: one palette, plasma (dark blue-purple -> pink -> orange), for alpha in plots A and D and for budget C in plot C.
 # It rises steadily in lightness, so it stays ordered under every colour-vision deficiency and in greyscale.
 # Its palest end (yellow) is cut off so small marks stay visible on white.
 INK, INK2, GRID, AXIS = "#1a1a1a", "#555555", "#e6e6e6", "#9a9a9a"
-CMAP = LinearSegmentedColormap.from_list("alpha", plt.cm.viridis(np.linspace(0.0, 0.88, 256))); NORM = Normalize(0, 1)
+CMAP = LinearSegmentedColormap.from_list("alpha", plt.cm.plasma(np.linspace(0.0, 0.78, 256))); NORM = Normalize(0, 1)
 CCOL = {C: CMAP(v) for C, v in zip((96, 48, 24, 12, 6), np.linspace(0.0, 1.0, 5))}   # same palette as alpha; 96 darkest, 6 lightest
 CMARK = {6: "o", 12: "s", 24: "^", 48: "D", 96: "v"}
 FIG_W, FIG_H = 6.75, 2.5
@@ -162,7 +163,7 @@ for ax, (_, k, _) in zip(axs, SRC):
         ax.scatter(x, y, s=12, c=[CMAP(NORM(r["alpha"])) for r in q], edgecolor="white", linewidth=0.4, zorder=3)
         b = best(q); ax.scatter(b["e"], b["A"], s=48, marker="*", c=[CMAP(NORM(b["alpha"]))], edgecolor=INK, linewidth=0.4, zorder=4)
         ax.annotate(f"$C$={C:g}", (x[0], y[0]), xytext=(-3, 0), textcoords="offset points", fontsize=6.5, color=INK2, va="center", ha="right")
-    ax.set_xscale("log", base=2); ax.axvline(1, color=INK2, lw=0.7, ls=(0, (3, 2)), zorder=1)
+    ax.set_xscale("log", base=2); ax.axvline(1, color=INK2, lw=0.7, ls=(0, (3, 2)), zorder=1.8)   # above the grid (1.5), below the budget lines (2)
     ax.text(0.93, 0.02, "1 epoch", transform=ax.get_xaxis_transform(), fontsize=6.5, color=INK2, ha="right")
     lo, hi = ax.get_xlim(); ax.set_xlim(lo / 3.5, max(hi, 1.6))
 colorbar(fig, axs); save(fig, "claimD_A_vs_epochs_by_budget")

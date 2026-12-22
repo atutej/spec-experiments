@@ -18,7 +18,7 @@ def Deff(p, al, D, M, e):
     v = 1 + p["a1"] * al + p["a2"] * al ** 2; Rr = p["Ro"] + (p["Rr"] - p["Ro"]) * al
     if FORM == "mu": return np.where(e <= 1, v * D, v * M * (1 + Rr * (1 - np.exp(-np.maximum(e - 1, 0) / Rr))))
     d = np.exp(-1 / Rr); return np.where(e <= 1, v * D, v * M * (1 - d ** e) / (1 - d))
-N = ["Ainf", "B", "beta", "a1", "a2", "Ro", "Rr"]; LB = dict(Ainf=0, B=0, beta=.03, a1=-3, a2=-20, Ro=.2, Rr=.2); UB = dict(Ainf=10, B=80, beta=3, a1=30, a2=30, Ro=200, Rr=200)
+N = ["Ainf", "B", "beta", "a1", "a2", "Ro", "Rr"]; LB = dict(Ainf=0, B=0, beta=.03, a1=-3, a2=-20, Ro=.2, Rr=.2); UB = dict(Ainf=9, B=80, beta=3, a1=30, a2=30, Ro=200, Rr=200)
 pred = lambda p, al, D, M, e: p["Ainf"] - p["B"] * np.maximum(Deff(p, al, D, M, e), 1e-9) ** (-p["beta"])
 def fit(idx):
     best = None

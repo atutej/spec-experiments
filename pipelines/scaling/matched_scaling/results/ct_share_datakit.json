@@ -1,0 +1,100 @@
+{
+ "0": {
+  "ct_gpuh_per_btok": 33.17982924308957,
+  "ct_steady_gpuh_per_btok": 21.102051304989534,
+  "cells": [
+   {
+    "cell": "datakit_sg0_C6_s0",
+    "C": 6.0,
+    "ct_mean": 33.17982924308957,
+    "ct_steady": 21.102051304989534,
+    "stall_share": 0.14963503649635038
+   }
+  ],
+  "ct_size_gpuh_per_btok": 28.83491132888775
+ },
+ "0.05": {
+  "ct_gpuh_per_btok": 27.256408046252,
+  "ct_steady_gpuh_per_btok": 20.737471481148688,
+  "cells": [
+   {
+    "cell": "datakit_sg0.05_C6_s0",
+    "C": 6.0,
+    "ct_mean": 27.256408046252,
+    "ct_steady": 20.737471481148688,
+    "stall_share": 0.08420009905894008
+   }
+  ],
+  "ct_size_gpuh_per_btok": 28.336730998415963
+ },
+ "0.1": {
+  "ct_gpuh_per_btok": 28.62696930367104,
+  "ct_steady_gpuh_per_btok": 20.94987454833031,
+  "cells": [
+   {
+    "cell": "datakit_sg0.1_C6_s0",
+    "C": 6.0,
+    "ct_mean": 28.62696930367104,
+    "ct_steady": 20.94987454833031,
+    "stall_share": 0.08964781216648879
+   }
+  ],
+  "ct_size_gpuh_per_btok": 28.62696930367104
+ },
+ "0.2": {
+  "ct_gpuh_per_btok": 34.861655523421184,
+  "ct_steady_gpuh_per_btok": 21.348436189785293,
+  "cells": [
+   {
+    "cell": "datakit_sg0.2_C6_s0",
+    "C": 6.0,
+    "ct_mean": 34.861655523421184,
+    "ct_steady": 21.348436189785293,
+    "stall_share": 0.16277641277641278
+   }
+  ],
+  "ct_size_gpuh_per_btok": 29.171584110276736
+ },
+ "0.35": {
+  "ct_gpuh_per_btok": 36.342762465773205,
+  "ct_steady_gpuh_per_btok": 21.38728742734785,
+  "cells": [
+   {
+    "cell": "datakit_sg0.35_C6_s0",
+    "C": 6.0,
+    "ct_mean": 36.342762465773205,
+    "ct_steady": 21.38728742734785,
+    "stall_share": 0.17713004484304934
+   }
+  ],
+  "ct_size_gpuh_per_btok": 29.224672408373568
+ },
+ "0.5": {
+  "ct_gpuh_per_btok": 29.27095613265711,
+  "ct_steady_gpuh_per_btok": 21.437601595399954,
+  "cells": [
+   {
+    "cell": "datakit_sg0.5_C6_s0",
+    "C": 6.0,
+    "ct_mean": 29.27095613265711,
+    "ct_steady": 21.437601595399954,
+    "stall_share": 0.0994671403197158
+   }
+  ],
+  "ct_size_gpuh_per_btok": 29.29342423507518
+ },
+ "1": {
+  "ct_gpuh_per_btok": 21.447464411500274,
+  "ct_steady_gpuh_per_btok": 21.60028028695194,
+  "cells": [
+   {
+    "cell": "datakit_sg1_C6_s0",
+    "C": 6.0,
+    "ct_mean": 21.447464411500274,
+    "ct_steady": 21.60028028695194,
+    "stall_share": 0.0
+   }
+  ],
+  "ct_size_gpuh_per_btok": 29.515716635856702
+ }
+}

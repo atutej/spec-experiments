@@ -20,6 +20,8 @@ ap.add_argument("--shares", type=float, nargs="+", required=True)
 a = ap.parse_args()
 inp = json.loads((INPUTS / f"{a.source}.json").read_text())
 orig, tg = lengths(PROJECT_ROOT / inp["paired"]); n = len(orig); assert n == inp["n"]
+if inp.get("clip_to_orig"):          # rollout rows cut to the original row's length (build_mix.py does the same cut)
+    tg = np.minimum(tg, orig)
 order = np.load(DATA / a.source / "order.npy"); assert len(order) == n
 (DATA / a.source / "selection").mkdir(parents=True, exist_ok=True)
 mixes = []

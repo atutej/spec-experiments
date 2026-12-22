@@ -1,0 +1,55 @@
+{
+ "source": "nemotron_v2",
+ "N": 1358785,
+ "L0": 1391.9452363692565,
+ "L1": 4001.764505790099,
+ "ct": 2.1052631578947368e-08,
+ "cg": 3.7827697095792305e-08,
+ "seed": 0,
+ "mixes": [
+  {
+   "alpha": 0.0,
+   "s_star": 0.0,
+   "token_share": 0.0,
+   "cost_share": 0.0,
+   "rollout_rows": 0,
+   "row_share": 0.0,
+   "T_gen": 0,
+   "T_orig": 1891354308,
+   "M": 1891354308
+  },
+  {
+   "alpha": 1.0,
+   "s_star": 1.0,
+   "token_share": 1.0,
+   "cost_share": 1.0,
+   "rollout_rows": 1358785,
+   "row_share": 1.0,
+   "T_gen": 5437537584,
+   "T_orig": 0,
+   "M": 5437537584
+  }
+ ],
+ "cells": [
+  {
+   "alpha": 0.0,
+   "C": 96.0,
+   "D": 4560000000,
+   "epochs": 2.4109707952191894,
+   "regime": "multi-pass",
+   "train_gpu_h": 96.0,
+   "gen_gpu_h_charged": 0.0,
+   "train_two_node_h": 12.0
+  },
+  {
+   "alpha": 1.0,
+   "C": 96.0,
+   "D": 1630425681,
+   "epochs": 0.2998463286374126,
+   "regime": "single-pass",
+   "train_gpu_h": 34.32475118716519,
+   "gen_gpu_h_charged": 61.67524881283481,
+   "train_two_node_h": 4.290593898395649
+  }
+ ]
+}

@@ -78,11 +78,12 @@ def merge(out: Path, args, inp, order, is_roll) -> None:
     counts = sum(np.load(d / "counts.npy") for d in dirs)
     write_vocab(out, counts)
     np.save(out / "is_rollout.npy", is_roll)
-    tot = {k: sum(i[k] for i in infos) for k in ("tokens", "rollout_tokens", "supervised")}
+    tot = {k: sum(i.get(k, 0) for i in infos) for k in ("tokens", "rollout_tokens", "supervised", "clipped_rows", "short_rows", "orig_tokens_same_rows")}
     manifest = dict(source=args.source, alpha=args.alpha, share=args.share, rows=rows, rollout_rows=int(is_roll.sum()), tokens=tot["tokens"], rollout_tokens=tot["rollout_tokens"],
                     token_share=tot["rollout_tokens"] / tot["tokens"], supervised_tokens=tot["supervised"], limit=args.limit,
                     is_rollout_sha256=hashlib.sha256(is_roll.tobytes()).hexdigest(), order_sha256=hashlib.sha256(order.tobytes()).hexdigest(),
-                    paired=str(paths.PROJECT_ROOT / inp["paired"]), parts=args.parts, seconds=sum(i["seconds"] for i in infos))
+                    paired=str(paths.PROJECT_ROOT / inp["paired"]), parts=args.parts, seconds=sum(i["seconds"] for i in infos),
+                    clip_to_orig=args.clip_to_orig, clipped_rows=tot["clipped_rows"], short_rows=tot["short_rows"], orig_tokens_same_rows=tot["orig_tokens_same_rows"])
     (out / MARKER).write_text(json.dumps(manifest, indent=1))
     shutil.rmtree(parts_dir)
     print(json.dumps(manifest))
@@ -109,6 +110,7 @@ def main() -> None:
     src_dir = paths.DATA / args.source
     key = f"share_{args.share:g}" if args.share is not None else f"alpha_{args.alpha:g}"
     is_roll_all = np.load(src_dir / "selection" / f"{key}.npy")
+    args.clip_to_orig = bool(inp.get("clip_to_orig", False))   # length control: every rollout row is cut to the length of the ORIGINAL row of the same prompt (kept whole if shorter; no end-of-turn token is added)
     order = np.load(src_dir / "order.npy")
     paired = load_from_disk(str(paths.PROJECT_ROOT / inp["paired"]))
     assert len(is_roll_all) == len(order) == len(paired) == inp["n"], (len(is_roll_all), len(order), len(paired), inp["n"])
@@ -151,7 +153,7 @@ def main() -> None:
             raise SystemExit(f"mix row {k} (paired row {i}): the prompts of the two versions differ")
 
     counts = np.zeros(paths.TARGET_VOCAB, dtype=np.int64)
-    totals = dict(tokens=0, rollout_tokens=0, supervised=0)
+    totals = dict(tokens=0, rollout_tokens=0, supervised=0, clipped_rows=0, short_rows=0, orig_tokens_same_rows=0)
 
     def rows():
         for start in range(lo, hi, BLOCK):
@@ -168,6 +170,10 @@ def main() -> None:
                     ids, mask = got_orig["orig_input_ids"][at_orig], got_orig["orig_loss_mask"][at_orig]; at_orig += 1
                 ids, mask = np.asarray(ids, dtype=np.int32), np.asarray(mask, dtype=np.int64)
                 assert len(ids) == len(mask) == (tg_len[i] if r else orig_len[i]), (i, r)
+                if r and args.clip_to_orig:
+                    totals["clipped_rows"] += int(len(ids) > orig_len[i]); totals["short_rows"] += int(len(ids) < orig_len[i])
+                    ids, mask = ids[: orig_len[i]], mask[: orig_len[i]]
+                    totals["orig_tokens_same_rows"] += int(orig_len[i])
                 counts[:] += np.bincount(ids[mask == 1], minlength=paths.TARGET_VOCAB)[: paths.TARGET_VOCAB]
                 totals["tokens"] += len(ids)
                 totals["rollout_tokens"] += len(ids) if r else 0
@@ -193,7 +199,8 @@ def main() -> None:
     manifest = dict(source=args.source, alpha=args.alpha, share=args.share, rows=len(ds), rollout_rows=int(is_roll.sum()), tokens=totals["tokens"], rollout_tokens=totals["rollout_tokens"],
                     token_share=totals["rollout_tokens"] / totals["tokens"], supervised_tokens=totals["supervised"], limit=args.limit,
                     is_rollout_sha256=hashlib.sha256(is_roll.tobytes()).hexdigest(), order_sha256=hashlib.sha256(order.tobytes()).hexdigest(),
-                    paired=str(paths.PROJECT_ROOT / inp["paired"]), seconds=round(time.time() - started))
+                    paired=str(paths.PROJECT_ROOT / inp["paired"]), seconds=round(time.time() - started),
+                    clip_to_orig=args.clip_to_orig, clipped_rows=totals["clipped_rows"], short_rows=totals["short_rows"], orig_tokens_same_rows=totals["orig_tokens_same_rows"])
     (out / MARKER).write_text(json.dumps(manifest, indent=1))
     print(json.dumps(manifest))
 

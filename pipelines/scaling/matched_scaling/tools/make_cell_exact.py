@@ -79,14 +79,19 @@ def main() -> None:
         print(json.dumps({"mix": str(mix), "steps_per_epoch": per_epoch, "tokens_per_step": tokens_per_step}))
         return
     M = float(manifest["tokens"])
-    ct_table = json.loads((paths.RESULTS / "ct_per_mix.json").read_text())[a.source]
+    ct_table = json.loads((paths.RESULTS / "ct_per_mix.json").read_text()).get(a.source, {})   # empty for a source without measured mixes (then --ct-gpuh-per-btok is required)
     pts = sorted((m["token_share"], ct_table[f"{m['alpha']:g}"]["ct"]) for m in plan["mixes"] if f"{m['alpha']:g}" in ct_table)
+    share_file = paths.RESULTS / f"ct_share_{a.source}.json"      # measured by tools/measure_ct_shares.py from finished cells (token share -> ct)
+    if share_file.exists():   # a fresh measurement on the token-share mixes takes precedence over the old alpha-indexed table
+        pts = sorted((float(k), v.get("ct_size_gpuh_per_btok", v["ct_gpuh_per_btok"]) * 1e-9) for k, v in json.loads(share_file.read_text()).items())
+    if not a.ct_gpuh_per_btok and not pts: raise SystemExit(f"no measured ct for source {a.source}: pass --ct-gpuh-per-btok")
     ct_mix = a.ct_gpuh_per_btok * 1e-9 if a.ct_gpuh_per_btok else float(np.interp(a.share, [p[0] for p in pts], [p[1] for p in pts]))
     D_plan = float(d_exact(a.C, ct_mix, plan["cg"], mrow["T_gen"], mrow["M"])[0])
     steps = 10 if a.smoke else max(1, round(D_plan / tokens_per_step))
     epochs = max(1, math.ceil(steps / per_epoch))
     D = steps * tokens_per_step
     train_gpu_h = D * ct_mix
+    gen_gpu_h = plan["cg"] * mrow["T_gen"] * min(D / mrow["M"], 1)   # rollouts are generated once; repeat passes add training only
     name = ("smoke_" if a.smoke else "") + f"{a.source}_sg{a.share:g}_C{a.C:g}_s{a.seed}"
     cell = a.out_root / name
     if cell.exists() and not a.force:
@@ -115,7 +120,7 @@ def main() -> None:
     ]
     (cell / "settings.sh").write_text("\n".join(lines) + "\n")
     info = {
-        "name": name, "source": a.source, "share": a.share, "alpha_planned": a.share * (plan["cg"] + ct_mix) / (a.share * plan["cg"] + ct_mix), "C": a.C, "seed": a.seed, "smoke": a.smoke, "mix": str(mix), "mix_tokens": M, "token_share": manifest["token_share"],
+        "name": name, "source": a.source, "share": a.share, "alpha_planned": (gen_gpu_h + a.share * train_gpu_h) / (gen_gpu_h + train_gpu_h), "C": a.C, "seed": a.seed, "smoke": a.smoke, "mix": str(mix), "mix_tokens": M, "token_share": manifest["token_share"],
         "D_plan_tokens": D_plan, "tokens_per_step": tokens_per_step, "steps_per_epoch": per_epoch, "steps": steps, "epochs": epochs, "D_tokens": D, "e": D / M,
         "train_gpu_hours_planned": train_gpu_h, "ct_gpuh_per_token_used": ct_mix, "time_limit_hours": 1.0 if a.smoke else math.ceil((train_gpu_h / 8 * SLOWDOWN + 1.0) * 4) / 4, "final_checkpoint": f"epoch{epochs - 1}_end",
     }

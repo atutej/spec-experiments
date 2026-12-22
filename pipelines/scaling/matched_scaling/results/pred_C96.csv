@@ -1,8 +1,8 @@
 cell,share,alpha_planned,alpha_pred,epochs,A_pred
-perfectblend_sg0_C96_s0,0.0,0.0,0.0,8.69,2.26
-perfectblend_sg0.05_C96_s0,0.05,0.172,0.119,8.46,2.849
-perfectblend_sg0.1_C96_s0,0.1,0.31,0.21,8.16,2.952
-perfectblend_sg0.2_C96_s0,0.2,0.489,0.392,6.51,3.015
-perfectblend_sg0.35_C96_s0,0.35,0.648,0.581,4.14,2.98
-perfectblend_sg0.5_C96_s0,0.5,0.755,0.721,2.36,2.885
-perfectblend_sg1_C96_s0,1.0,1.0,1.0,0.13,2.585
+perfectblend_sg0_C96_s0,0.0,0.0,0.0,8.69,2.239
+perfectblend_sg0.05_C96_s0,0.05,0.172,0.119,8.46,2.814
+perfectblend_sg0.1_C96_s0,0.1,0.31,0.21,8.16,2.894
+perfectblend_sg0.2_C96_s0,0.2,0.489,0.392,6.51,2.94
+perfectblend_sg0.35_C96_s0,0.35,0.648,0.581,4.14,2.914
+perfectblend_sg0.5_C96_s0,0.5,0.755,0.721,2.36,2.841
+perfectblend_sg1_C96_s0,1.0,1.0,1.0,0.13,2.577

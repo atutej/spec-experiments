@@ -1,6 +1,8 @@
 #!/bin/bash
-# Submit the training job of one cell. Run from a LOGIN node.   bash tools/submit_cell.sh <cell folder> [--dry-run]     PARTITION=<name> overrides the partition; BEGIN=<sbatch --begin time, e.g. now+20minutes> delays the start; TRAIN_DEP=<jobid> makes it wait (afterok).
-# (The SPEED-Bench evaluation job is not wired in yet.)
+# Step 6: submit the training job of one run (tools/run_cell.sbatch, 2 nodes). Run from a LOGIN node.
+#   bash tools/submit_cell.sh <run folder> [--dry-run]
+# The time limit comes from the run's cell.json. PARTITION=<name> overrides the partition; BEGIN=<sbatch --begin time> delays the start;
+# TRAIN_DEP=<job id> makes it wait for that job (afterok). A job cut by its time limit is continued by submitting the run again.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 CELL=$(cd "${1:?cell folder}" && pwd); shift

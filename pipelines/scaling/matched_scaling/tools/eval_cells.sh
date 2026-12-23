@@ -1,5 +1,5 @@
 #!/bin/bash
-# Submit ONE SPEED-Bench job (one node, the arms one after the other) over several finished cells. Run from a LOGIN node.
+# Step 7: submit ONE SPEED-Bench job (one node, the arms one after the other) over several finished cells. Run from a LOGIN node.
 #   bash tools/eval_cells.sh <batch name> <cell name> [<cell name> ...] [--dry-run]       PARTITION=<name> overrides the partition (default gpu); BEGIN=<sbatch --begin time> delays the start
 # For each cell it makes RUNS/eval/ckpt/<cell>/ with links to config.json, config.py and model.safetensors of the cell's final checkpoint (no optimizer state is copied), then submits the existing
 # speculator_training/tools/eval_acceptance/speedbench_arms_horizon.sbatch with one arm per cell (<cell>=<that folder>@dspark@8). Results: RUNS/eval/speedbench/<batch>/<cell>/ (the folder must not exist).

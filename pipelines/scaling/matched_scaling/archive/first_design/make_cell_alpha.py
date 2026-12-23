@@ -20,12 +20,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paths  # noqa: E402
-from exact_budget import d_exact  # noqa: E402
 
 RATIO = 0.995          # train share of the rows; the rest (the LAST rows, the same prompts in every mix) is the trainer's validation split
 SEQ, REPLICAS = 32768, 4   # the trainer's --total-seq-len and its 4 ranks (2 nodes x 2 training GPUs)
 STEP_CHECKPOINT = 1000     # steps between checkpoints
-SLOWDOWN = 1.6            # wall time over planned training time: step 0 (about 8 min) and stalls come on top; the time limit allows for it (the partition has no maximum)
+SLOWDOWN = 1.25            # the first 20 cells ran about 17-20% slower than the 47.5M tokens/GPU-h the plan assumes (about 44 steps/min at 120k tokens/step): the time limit allows for it
 
 
 def epoch_steps(lengths: np.ndarray) -> int:
@@ -58,41 +57,34 @@ def mix_step_stats(mix: Path):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--source", required=True)
-    ap.add_argument("--share", type=float, required=True, help="rollout token share of the mix (DATA/<source>/mixes/share_<s>)")
-    ap.add_argument("--C", type=float, required=True, help="TRUE cost target of the cell in GPU-hours (training time + generation charge)")
+    ap.add_argument("--alpha", type=float, required=True)
+    ap.add_argument("--C", type=float, required=True, help="budget in GPU-hours (a key of the plan)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--stats-only", action="store_true", help="only compute and cache the mix's step statistics")
     ap.add_argument("--out-root", type=Path, default=paths.CELLS)
     ap.add_argument("--force", action="store_true")
-    ap.add_argument("--ct-gpuh-per-btok", type=float, default=None, help="override the training cost per token of this mix (GPU-h per billion tokens); default: ct(s_gen) interpolated from the measured mixes of results/ct_per_mix.json")
     a = ap.parse_args()
 
-    plan = json.loads((paths.RESULTS / f"plan_{a.source}.json").read_text())                      # cg, and the measured mixes (token share -> ct)
-    mrow = next((m for m in json.loads((paths.RESULTS / f"shares_{a.source}.json").read_text())["shares"] if m["share"] == a.share), None)
-    if mrow is None:
-        raise SystemExit(f"no mix share={a.share:g} in shares_{a.source}.json (run plan_shares.py with it)")
-    mix = paths.share_mix_dir(a.source, a.share)
+    plan = json.loads((paths.RESULTS / f"plan_{a.source}.json").read_text())
+    row = next((c for c in plan["cells"] if c["alpha"] == a.alpha and c["C"] == a.C), None)
+    if row is None:
+        raise SystemExit(f"no cell alpha={a.alpha} C={a.C} in plan_{a.source}.json (run plan.py with it)")
+    inp = json.loads((paths.INPUTS / f"{a.source}.json").read_text())
+    r_train = float(inp["r_train_tok_per_gpuh"])                       # tokens per GPU-hour
+    mix = paths.mix_dir(a.source, a.alpha)
     manifest = json.loads((mix / "mix_manifest.json").read_text())
     per_epoch, tokens_per_step = mix_step_stats(mix)
     if a.stats_only:
         print(json.dumps({"mix": str(mix), "steps_per_epoch": per_epoch, "tokens_per_step": tokens_per_step}))
         return
     M = float(manifest["tokens"])
-    ct_table = json.loads((paths.RESULTS / "ct_per_mix.json").read_text()).get(a.source, {})   # empty for a source without measured mixes (then --ct-gpuh-per-btok is required)
-    pts = sorted((m["token_share"], ct_table[f"{m['alpha']:g}"]["ct"]) for m in plan["mixes"] if f"{m['alpha']:g}" in ct_table)
-    share_file = paths.RESULTS / f"ct_share_{a.source}.json"      # measured by tools/measure_ct_shares.py from finished cells (token share -> ct)
-    if share_file.exists():   # a fresh measurement on the token-share mixes takes precedence over the old alpha-indexed table
-        pts = sorted((float(k), v.get("ct_size_gpuh_per_btok", v["ct_gpuh_per_btok"]) * 1e-9) for k, v in json.loads(share_file.read_text()).items())
-    if not a.ct_gpuh_per_btok and not pts: raise SystemExit(f"no measured ct for source {a.source}: pass --ct-gpuh-per-btok")
-    ct_mix = a.ct_gpuh_per_btok * 1e-9 if a.ct_gpuh_per_btok else float(np.interp(a.share, [p[0] for p in pts], [p[1] for p in pts]))
-    D_plan = float(d_exact(a.C, ct_mix, plan["cg"], mrow["T_gen"], mrow["M"])[0])
+    D_plan = float(row["D"])
     steps = 10 if a.smoke else max(1, round(D_plan / tokens_per_step))
     epochs = max(1, math.ceil(steps / per_epoch))
     D = steps * tokens_per_step
-    train_gpu_h = D * ct_mix
-    gen_gpu_h = plan["cg"] * mrow["T_gen"] * min(D / mrow["M"], 1)   # rollouts are generated once; repeat passes add training only
-    name = ("smoke_" if a.smoke else "") + f"{a.source}_sg{a.share:g}_C{a.C:g}_s{a.seed}"
+    train_gpu_h = D / r_train
+    name = ("smoke_" if a.smoke else "") + f"{a.source}_a{a.alpha:g}_C{a.C:g}_s{a.seed}"
     cell = a.out_root / name
     if cell.exists() and not a.force:
         raise SystemExit(f"{cell} exists (--force rewrites settings.sh only; the work/ folder is never touched)")
@@ -100,7 +92,7 @@ def main() -> None:
     shutil.copy(paths.DRAFT_CONFIG, cell / "draft_config.json")
     ckpt_freq = round(min(0.5, STEP_CHECKPOINT / per_epoch), 5)
     lines = [
-        f"# Generated by tools/make_cell_exact.py for cell {name}; edit nothing here, regenerate. Sourced after env.sh with EXP_DIR = this folder.",
+        f"# Generated by tools/make_cell.py for cell {name}; edit nothing here, regenerate. Sourced after env.sh with EXP_DIR = this folder.",
         f'export WORK_DIR="{cell}/work" DATA_DIR="{mix}"',
         f"export MAX_STEPS={steps} TRAIN_DATA_RATIO={RATIO} SAVE_TOTAL_LIMIT=2 CKPT_FREQ={ckpt_freq} RUN_NAME={name}",
     ]
@@ -120,9 +112,9 @@ def main() -> None:
     ]
     (cell / "settings.sh").write_text("\n".join(lines) + "\n")
     info = {
-        "name": name, "source": a.source, "share": a.share, "alpha_planned": (gen_gpu_h + a.share * train_gpu_h) / (gen_gpu_h + train_gpu_h), "C": a.C, "seed": a.seed, "smoke": a.smoke, "mix": str(mix), "mix_tokens": M, "token_share": manifest["token_share"],
+        "name": name, "source": a.source, "alpha": a.alpha, "C": a.C, "seed": a.seed, "smoke": a.smoke, "mix": str(mix), "mix_tokens": M, "token_share": manifest["token_share"],
         "D_plan_tokens": D_plan, "tokens_per_step": tokens_per_step, "steps_per_epoch": per_epoch, "steps": steps, "epochs": epochs, "D_tokens": D, "e": D / M,
-        "train_gpu_hours_planned": train_gpu_h, "ct_gpuh_per_token_used": ct_mix, "time_limit_hours": 1.0 if a.smoke else math.ceil((train_gpu_h / 8 * SLOWDOWN + 1.0) * 4) / 4, "final_checkpoint": f"epoch{epochs - 1}_end",
+        "train_gpu_hours_planned": train_gpu_h, "time_limit_hours": 1.0 if a.smoke else math.ceil((train_gpu_h / 8 * SLOWDOWN + 1.0) * 4) / 4, "final_checkpoint": f"epoch{epochs - 1}_end",
     }
     (cell / "cell.json").write_text(json.dumps(info, indent=1))
     print(json.dumps({k: info[k] for k in ("name", "mix_tokens", "token_share", "steps_per_epoch", "tokens_per_step", "D_plan_tokens", "steps", "epochs", "e", "train_gpu_hours_planned", "time_limit_hours")}))

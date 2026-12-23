@@ -1,5 +1,9 @@
-"""Exploratory plots across PerfectBlend, Nemotron v2 and Datakit (no fitting). Datakit here is datakit_small, the first 13.8% of
-Datakit's prompts, so its runs repeat data at large budgets as the other two do. Writes three figures:
+"""Step 9: the paper's plots, across PerfectBlend, Nemotron v2 and Datakit (no fitting).
+
+    python -I tools/explore_plots.py [--refresh]        (policy_eval env)
+
+Datakit here is datakit_small, the first 13.8% of Datakit's prompts, so its runs repeat data at large
+budgets as the other two do. Writes three figures to results/figures/explore/ (PDF and PNG):
 
 A  A vs tokens trained, runs with at most 1 pass over the mix (colour = alpha)
 C  A vs alpha, one line per budget, all runs, star = best alpha
@@ -23,7 +27,8 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 
 MS = Path(__file__).resolve().parents[1]
-CELLS = Path("/scratch/09749/atutej/marin_speculator/runs/scaling/matched_scaling/cells")
+sys.path.insert(0, str(MS / "tools"))
+from paths import CELLS  # noqa: E402   (run folders; only --refresh reads them)
 OUT = MS / "results/figures/explore"; OUT.mkdir(parents=True, exist_ok=True)
 SRC = [("perfectblend", "pb", "PerfectBlend"), ("nemotron_v2", "nem", "Nemotron v2"), ("datakit_small", "dks", "Datakit")]   # Datakit = the repeated version: first 13.8% of prompts (datakit_small)
 

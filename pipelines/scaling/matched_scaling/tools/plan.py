@@ -1,11 +1,19 @@
-"""Plan of the matched scaling grid for one source: mixes (Algorithm 1), training tokens D and epochs of every cell. Numeric only: no GPU, no token arrays are read.
+"""Step 1: the scan order and the generation price of a source.
 
-    python plan.py --source datakit|perfectblend|... [--alphas 0 0.25 0.5 0.75 1] [--budgets 24 48 96] [--seed 0]
+    python tools/plan.py --source perfectblend [--seed 0]
 
-Reads the per-row lengths (orig_len, tg_len: total tokens of a row) of the paired dataset named in inputs/<source>.json, scans the prompts in one fixed random order (seeded permutation),
-and writes DATA/<source>/{order.npy, selection/alpha_<a>.npy (bool per paired row: True = rollout)} and results/plan_<source>.json.
-Costs: ct = 1 / r_train and cg = 1 / (g L1) in GPU-hours per token, with L1 the mean total tokens of a rollout row. Budgets are in GPU-hours (one two-node hour = 8 GPU-hours).
-Run with the speculators env's Python.
+What later steps use from it:
+  DATA/<source>/order.npy        the fixed random order (seeded permutation) in which Algorithm 1
+                                 scans the prompts (plan_shares.py)
+  results/plan_<source>.json     "cg": the generation price, GPU-h per rollout token,
+                                 cg = 1 / (g x L1), with g the measured generation rate (rows per
+                                 GPU-h, inputs/<source>.json) and L1 the mean rollout row length
+
+It also writes the mixes and budgets of the first design (named by cost share alpha:
+selection/alpha_<a>.npy and the "mixes"/"cells" of plan_<source>.json). The current grid does not
+use them, except that PerfectBlend's training prices were measured on those mixes (make_cell.py).
+Reads the per-row lengths (orig_len, tg_len: total tokens of a row) of the paired dataset named in
+inputs/<source>.json. Run with the speculators env's Python.
 """
 
 import argparse

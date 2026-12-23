@@ -1,5 +1,5 @@
 #!/bin/bash
-# Training job of one cell on Horizon: two GB nodes, the template's run_2node_ddp.sh with this cell's settings. Submit with submit_cell.sh from a login node.
+# Step 6: the training job of one run on Horizon: two GB nodes, the template's run_2node_ddp.sh with this cell's settings. Submit with submit_cell.sh from a login node.
 #   CELL_DIR=<cell folder> sbatch -t HH:MM:SS tools/run_cell.sbatch
 # A job cut by its time limit is continued by running it again (training resumes from the cell's checkpoints). It does nothing once the final checkpoint exists.
 #SBATCH -J cell-train

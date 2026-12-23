@@ -1,27 +1,113 @@
 # matched_scaling
 
-Compute-matched scaling of the rollout cost share alpha (formulation in `docs/matched_scaling_icml.tex`). Sources: the paired sets of `../matched_regen/` (Datakit, PerfectBlend; Nemotron v2 once its run is paired).
-Grid: budgets C in {6, 12, 24, 34, 48, 68, 96} GPU-hours (0.75 to 12 two-node hours; every training job uses two nodes; wave 1 = the octaves 6, 12, 24, 48, 96, wave 2 adds 34 and 68) and alpha in {0, 0.25, 0.5, 0.75, 1}, one cell per source, alpha and C.
+How should a fixed GPU budget for training a drafter be split between generating rollouts with the
+target model and training on data? This folder holds the code and the small results of that study.
 
-```
-inputs/<source>.json   paired dataset, N, training rate, measured generation row rate
-tools/paths.py        the only place paths are defined
-tools/algorithm1.py   Algorithm 1 (cost-share-matched mix); `python algorithm1.py` runs its self-test
-tools/grid.json       the two waves (below); tools/grid.py lists the cells of each wave with their training GPU-hours
-tools/plan.py         mixes, D and epochs of every cell -> results/plan_<source>.json and DATA/<source>/{order.npy, selection/alpha_*.npy}
-results/              plans (small, text) and, later, acceptance lengths
-```
-Lengths are total row tokens (prompt included). The scan order is one fixed seeded permutation, so the selections are nested across alpha and every mix keeps the same row order (the trainer's held-out validation rows, the last 0.5% by position, are the same prompts everywhere).
-The trainer shuffles the training rows with a fixed seed, so a cell that stops early trains on a random subset of its mix (rollout share equal to the mix's in expectation); cells of one mix are nested: a smaller budget sees the beginning of what a larger one sees.
-Each mix gets its own draft vocabulary (built from the mix, reused by the three budgets of that mix). Next: `build_mix.py` (apply a selection to the paired dataset, write the trainer-layout store and vocabulary), cell generation, submission, evaluation.
-Run Python tools with the speculators env (`$PROJECT_ROOT/envs/speculators/bin/python -I`).
+- **Target:** Dr. Doom (Grug-67B-A2B).
+- **Drafter:** the layers6-taps5 DSpark recipe with Qwen3 layers (`draft_config.json`).
+- **Sources:** PerfectBlend, Nemotron v2, Datakit (on-policy for the target) and datakit_small.
+  Each source is a set of prompts with two completions per prompt: the original and the target
+  model's rollout.
+- **Grid per source:** 7 mixes × 5 budgets = 35 runs.
+  - mixes = rollout token shares 0, 0.05, 0.1, 0.2, 0.35, 0.5 and 1
+  - budgets C = 6, 12, 24, 48 and 96 GPU-hours
+  - one run each, no seed repeats; every run uses 2 nodes (8 GPUs)
+- **Result per run:** A, the SPEED-Bench acceptance length.
 
-## Waves
-Wave 1: alpha in {0, 0.25, 0.5, 0.75, 1} x C in {6, 12, 24, 48, 96}, plus two extra seeds of one cell (alpha 0.5, C = 24) to measure seed noise (27 runs per source).
-Wave 2, only after wave 1 shows where the optimum lies: alpha 0.125 and 0.375 at all seven budgets, and C = 34 and 68 at the five wave-1 alphas (24 runs per source).
-Plan every cell with `plan.py --alphas 0 0.125 0.25 0.375 0.5 0.75 1 --budgets 6 12 24 34 48 68 96`; mixes are nested, so adding an alpha later changes none of the others.
+## Terms
+
+| term | meaning |
+|---|---|
+| share *s* | fraction of a mix's tokens that are rollouts |
+| C | the run's budget in GPU-h, spent on training plus generating the rollouts it uses |
+| ct | training price, GPU-h per token (measured per mix) |
+| cg | generation price, GPU-h per rollout token |
+| D | tokens trained. `C = ct·D + cg·T_gen·min(D/M, 1)`: rollouts are generated once, and repeat passes cost training only (`tools/exact_budget.py`) |
+| α | share of C spent on rollouts = `(gen + s·train) / (gen + train)` |
+| epochs *e* | D / M, passes over the mix (M = tokens in the mix) |
+| run / cell | one (source, share, C) training run; its folder is a "cell" |
+
+## The pipeline, in order
+
+All commands run from this folder. Python steps 1–5 use the speculators env
+(`$PROJECT_ROOT/envs/speculators/bin/python -I`); steps 8–9 need only plain Python (step 9 needs
+matplotlib, e.g. the policy_eval env).
+
+| step | tool | what it does | writes |
+|---|---|---|---|
+| 1 | `tools/plan.py --source S` | fixed random scan order of the prompts; generation price cg | `DATA/S/order.npy`, `results/plan_S.json` |
+| 2 | `tools/plan_shares.py --source S --shares ...` | picks each mix's rows with Algorithm 1 (`tools/algorithm1.py`) | `DATA/S/selection/share_s.npy`, `results/shares_S.json` |
+| 3 | `tools/build_all.sbatch` (runs `tools/build_mix.py`) | writes each mix to disk in the trainer's layout, with its own draft vocabulary | `DATA/S/mixes/share_s/` |
+| 4 | `tools/measure_ct_shares.py S` | training price per token of each mix, from finished runs' step times | `results/ct_share_S.json` |
+| 5 | `tools/make_cell.py --source S --share s --C C` | sizes one run (steps, epochs) and writes its folder | `CELLS/S_sg<s>_C<C>_s0/` |
+| 6 | `tools/submit_cell.sh <run folder>` (runs `tools/run_cell.sbatch`) | trains the run on 2 nodes; submit again to continue a run cut by its time limit | checkpoints in the run's `work/` |
+| 7 | `tools/eval_cells.sh <batch> <run> ...` | one SPEED-Bench job over finished runs | `EVAL/<batch>/<run>/speed_bench_report.csv` |
+| 8 | `tools/collect_results.py S` | one row per run: budget, measured cost, epochs, A | `results/<pb,nem,dk,dks>_cells.csv` |
+| 9 | `tools/explore_plots.py [--refresh]` | the paper's plots A, C and D | `results/figures/explore/` |
+
+Paths (`DATA`, `CELLS`, `EVAL`, logs) are defined in one place: `tools/paths.py`.
+
+The order of the first runs matters. The training price of step 4 is measured from finished
+runs, so each grid started with its C = 6 runs, sized with a provisional price, and then the
+rest were sized with the measured one.
+
+## Reproducing
+
+- **The plots:** `tools/explore_plots.py` reads only `results/explore_runs.csv`, which holds
+  one row of raw inputs per run. Tokens, epochs and α are computed in the script. `--refresh`
+  rebuilds that file from the results tables and the runs' `cell.json`.
+- **The results tables:** `tools/collect_results.py` rebuilds them from the run folders, the
+  training logs and the SPEED-Bench reports. The list of runs per source is in
+  `CELLS/<prefix>_wave*.txt`.
+- **The runs:** `tools/make_cell.py` regenerates every trained run exactly.
+  `results/sizing_prices.json` records the training price each run was sized with, including
+  the provisional price of the first C = 6 runs.
+  - The 26 single-pass datakit_small runs are copies of the Datakit runs; their `cell.json`
+    says `copied_from`. Below one epoch, a random subset of a mix trains on the same data as
+    the full mix, so these runs were not retrained.
+
+## Sources (`inputs/S.json`)
+
+Each source file gives:
+- `paired`: the paired dataset
+- `n`: the number of prompts
+- `r_train_tok_per_gpuh`: the training rate used by the first design
+- `g_rows_per_gpuh`: the measured generation rate
+
+Two optional keys change how the mixes are built:
+- `keep_rows`: use only the first N prompts of the scan order. datakit_small is Datakit with
+  `keep_rows = 187,341` (13.8%), so its original-only data runs out at about 2.5 epochs at
+  C = 96, like Nemotron's. Because Algorithm 1 scans in order, each datakit_small mix is
+  exactly the first 187,341 rows of the Datakit mix with the same share.
+- `clip_to_orig`: cut each rollout to its original's length. Used only by
+  `nemotron_v2_clip`, which is on hold.
+
+## Results (`results/`)
+
+| file | what |
+|---|---|
+| `explore_runs.csv` | input of the plots: one row of raw inputs per run |
+| `pb_cells.csv`, `nem_cells.csv`, `dk_cells.csv`, `dks_cells.csv` | one row per run (step 8) |
+| `shares_S.json` | rows and token counts of each mix (step 2) |
+| `plan_S.json` | the generation price `cg` (step 1). Its `mixes`/`cells` belong to the first design |
+| `ct_share_S.json` | measured training prices (step 4) |
+| `ct_per_mix.json` | PerfectBlend's training prices, measured on the first design's mixes |
+| `sizing_prices.json` | the training price every trained run was sized with |
+| `figures/explore/` | the plots (not in git) |
+
+## `archive/`
+
+This is earlier work, kept for the record and no longer used by the pipeline above. See
+`archive/README.md`.
 
 ## Drafter
-Qwen3 layers, not Grug layers: train with `--draft-layer-type qwen3` and without `--grug-qk-mult` (the layers6-taps5 template passes `--draft-layer-type grug --grug-qk-mult 1.75`).
-Everything else stays as in that recipe: 6 layers, hidden 2,560, FFN 7,936, 20 heads / 5 KV heads, taps 2/7/12/17/22, block size 8, Markov rank 1024 (vanilla head), 32,000-token draft vocabulary (per mix), LR 3e-4, loss {"ce": 0.1, "tv": 0.9}.
-`draft_config.json` (this folder) is the template's config with `rope_parameters.partial_rotary_factor` removed. Only the Grug layer path uses that setting; with Qwen3 layers the rotary table is full-width either way (checked: cos dimension 128 = head_dim with and without it), so dropping it changes no behaviour and removes a misleading no-op. The target stays Grug (Dr. Doom).
+
+Qwen3 layers instead of the recipe's Grug layers: the runs train with `--draft-layer-type qwen3`
+and without `--grug-qk-mult`. Everything else is the recipe's:
+- 6 layers, hidden size 2,560, FFN 7,936, 20 heads / 5 KV heads
+- taps 2/7/12/17/22, block size 8, Markov rank 1024
+- a 32,000-token draft vocabulary built per mix
+- learning rate 3e-4, loss {"ce": 0.1, "tv": 0.9}
+
+`draft_config.json` is the recipe's config with `rope_parameters.partial_rotary_factor` removed.
+Only Grug layers use that setting, so removing it changes nothing for Qwen3 layers.

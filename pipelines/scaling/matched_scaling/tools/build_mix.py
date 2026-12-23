@@ -1,9 +1,12 @@
-"""Build the mix of one (source, alpha): the dataset the drafters of that mix train on, in the layout the trainer reads.
+"""Step 3: build one mix on disk, in the layout the trainer reads.
 
-    python build_mix.py --source datakit|perfectblend|... --alpha 0.25 [--limit N] [--out DIR] [--force]
+    python tools/build_mix.py --source nemotron_v2 --share 0.2 [--limit N] [--out DIR] [--force]
+    (many mixes on one node: tools/build_all.sbatch)
 
-Reads the selection written by plan.py (DATA/<source>/selection/alpha_<a>.npy: True = the prompt takes its rollout) and the scan order (DATA/<source>/order.npy), and writes
-DATA/<source>/mixes/alpha_<a>/ with
+Reads the selection written by plan_shares.py (DATA/<source>/selection/share_<s>.npy: True = the
+prompt takes its rollout) and the scan order (DATA/<source>/order.npy; only its first keep_rows
+prompts if inputs/<source>.json sets keep_rows), and writes DATA/<source>/mixes/share_<s>/ with
+(--alpha <a> builds a first-design mix instead: selection/alpha_<a>.npy -> mixes/alpha_<a>/)
   Arrow shards   input_ids int32, loss_mask int64, seq_len, source_row (the source's row index of the prompt)   (torch format, as the trainer expects)
   token_freq.pt/.json, d2t-32000.npy, t2d-32000.npy   the draft vocabulary of THIS mix (from the supervised tokens of all its rows)
   is_rollout.npy  per mix row, mix_manifest.json

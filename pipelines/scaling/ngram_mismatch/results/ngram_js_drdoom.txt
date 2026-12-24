@@ -1,0 +1,8 @@
+budget 10,000,000 assistant tokens per corpus, seed 0
+source         n  JS(original, rollout)  floor   excess
+datakit        1                 0.0511  0.0322  0.0188
+datakit        2                 0.2683  0.2340  0.0343
+nemotron_v2    1                 0.1078  0.0258  0.0819
+nemotron_v2    2                 0.4201  0.2341  0.1859
+perfectblend   1                 0.1373  0.0289  0.1083
+perfectblend   2                 0.4550  0.2329  0.2221

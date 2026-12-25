@@ -1,0 +1,70 @@
+{
+ "source": "datakit_r10",
+ "N": 1358785,
+ "rows_used": 23533,
+ "shares": [
+  {
+   "share": 0.0,
+   "token_share": 0.0,
+   "rollout_rows": 0,
+   "row_share": 0.0,
+   "T_gen": 0,
+   "T_orig": 166469953,
+   "M": 166469953
+  },
+  {
+   "share": 0.05,
+   "token_share": 0.05001331872398592,
+   "rollout_rows": 837,
+   "row_share": 0.035567076020906814,
+   "T_gen": 8436801,
+   "T_orig": 160254284,
+   "M": 168691085
+  },
+  {
+   "share": 0.1,
+   "token_share": 0.0999923186478119,
+   "rollout_rows": 1829,
+   "row_share": 0.07772064760124081,
+   "T_gen": 17058186,
+   "T_orig": 153536778,
+   "M": 170594964
+  },
+  {
+   "share": 0.2,
+   "token_share": 0.20008653285278577,
+   "rollout_rows": 3635,
+   "row_share": 0.1544639442485021,
+   "T_gen": 35057575,
+   "T_orig": 140154492,
+   "M": 175212067
+  },
+  {
+   "share": 0.35,
+   "token_share": 0.3499901858095035,
+   "rollout_rows": 6815,
+   "row_share": 0.28959333701610507,
+   "T_gen": 63962728,
+   "T_orig": 118793048,
+   "M": 182755776
+  },
+  {
+   "share": 0.5,
+   "token_share": 0.5000324889707582,
+   "rollout_rows": 10000,
+   "row_share": 0.4249351973823992,
+   "T_gen": 95253897,
+   "T_orig": 95241519,
+   "M": 190495416
+  },
+  {
+   "share": 1.0,
+   "token_share": 1.0,
+   "rollout_rows": 23533,
+   "row_share": 1.0,
+   "T_gen": 222838572,
+   "T_orig": 0,
+   "M": 222838572
+  }
+ ]
+}

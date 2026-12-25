@@ -40,7 +40,7 @@ INK, INK2, GRID, AXIS = "#1a1a1a", "#555555", "#e6e6e6", "#9a9a9a"
 CMAP = LinearSegmentedColormap.from_list("alpha", plt.cm.plasma(np.linspace(0.0, 0.78, 256))); NORM = Normalize(0, 1)
 CCOL = {C: CMAP(v) for C, v in zip((96, 48, 24, 12, 6), np.linspace(0.0, 1.0, 5))}   # same palette as alpha; 96 darkest, 6 lightest
 CMARK = {6: "o", 12: "s", 24: "^", 48: "D", 96: "v"}
-FIG_W, FIG_H = 6.75, 2.5
+FIG_W, FIG_H = 6.75, 2.05        # full ICML text width; height chosen so each of the three panels is close to square
 plt.rcParams.update({"font.family": "serif", "font.serif": ["STIXGeneral"], "mathtext.fontset": "stix",
                      "pdf.fonttype": 42, "ps.fonttype": 42, "font.size": 8, "axes.titlesize": 8.5, "axes.labelsize": 8,
                      "xtick.labelsize": 7, "ytick.labelsize": 7, "legend.fontsize": 7,
@@ -48,7 +48,7 @@ plt.rcParams.update({"font.family": "serif", "font.serif": ["STIXGeneral"], "mat
                      "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6,
                      "xtick.major.size": 2.5, "ytick.major.size": 2.5, "xtick.minor.size": 0, "ytick.minor.size": 0,
                      "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.5,
-                     "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 300, "savefig.dpi": 300})
+                     "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 300, "savefig.dpi": 600})
 
 
 # Raw inputs per run, as stored in results/explore_runs.csv (nothing derived):

@@ -22,6 +22,11 @@ How the steps are decided:
      last step.
 The recipe's Grug draft layers are swapped for Qwen3 layers; everything else is the recipe's.
 --smoke makes a 10-step run without W&B. Run with the speculators env's Python.
+
+Regen experiment (--scheme reuse|regen): the run trains on the unrolled dataset
+DATA/<source>/unrolled/<scheme>_share_<s> (build_unrolled.py) for at most one epoch. Its budget is
+counted against the base mix: reuse pays generation once, as above; regen generates a new rollout
+for every rollout token it trains on, C = ct*D + cg*s*D. Its name gets _<scheme> before the seed.
 """
 
 import argparse
@@ -139,6 +144,7 @@ def main() -> None:
     ap.add_argument("--out-root", type=Path, default=paths.CELLS)
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--ct-gpuh-per-btok", type=float, default=None, help="training price to use, GPU-h per billion tokens")
+    ap.add_argument("--scheme", choices=["grid", "reuse", "regen"], default="grid", help="grid: the main grid; reuse/regen: the regen experiment")
     a = ap.parse_args()
 
     plan = json.loads((paths.RESULTS / f"plan_{a.source}.json").read_text())   # cg (generation price)
@@ -146,23 +152,32 @@ def main() -> None:
     mix_row = next((m for m in shares if m["share"] == a.share), None)
     if mix_row is None:
         raise SystemExit(f"no mix share={a.share:g} in shares_{a.source}.json (run plan_shares.py with it)")
-    mix = paths.share_mix_dir(a.source, a.share)
+    if a.scheme == "grid":
+        mix = paths.share_mix_dir(a.source, a.share)
+    else:
+        mix = paths.DATA / a.source / "unrolled" / f"{a.scheme}_share_{a.share:g}"
     manifest = json.loads((mix / "mix_manifest.json").read_text())
     per_epoch, tokens_per_step = mix_step_stats(mix)
     if a.stats_only:
         print(json.dumps({"mix": str(mix), "steps_per_epoch": per_epoch, "tokens_per_step": tokens_per_step}))
         return
 
-    run_name = f"{a.source}_sg{a.share:g}_C{a.C:g}_s{a.seed}"
+    run_name = f"{a.source}_sg{a.share:g}_C{a.C:g}" + ("" if a.scheme == "grid" else f"_{a.scheme}") + f"_s{a.seed}"
     ct = training_price(a.source, a.share, run_name, plan, a.ct_gpuh_per_btok, a.smoke)
     cg = plan["cg"]
-    D_plan = float(d_exact(a.C, ct, cg, mix_row["T_gen"], mix_row["M"])[0])
+    if a.scheme == "regen":
+        D_plan = a.C / (ct + cg * a.share)                        # every rollout token is freshly generated
+    else:
+        D_plan = float(d_exact(a.C, ct, cg, mix_row["T_gen"], mix_row["M"])[0])
     steps = 10 if a.smoke else max(1, round(D_plan / tokens_per_step))
     epochs = max(1, math.ceil(steps / per_epoch))
     D = steps * tokens_per_step
     train_gpu_h = D * ct
-    gen_gpu_h = cg * mix_row["T_gen"] * min(D / mix_row["M"], 1)   # rollouts are generated once
-    M = float(manifest["tokens"])
+    if a.scheme == "regen":
+        gen_gpu_h = cg * a.share * D                              # generated on every pass
+    else:
+        gen_gpu_h = cg * mix_row["T_gen"] * min(D / mix_row["M"], 1)   # rollouts are generated once
+    M = float(manifest["tokens"]) if a.scheme == "grid" else float(mix_row["M"])   # passes are counted against the base mix
 
     name = ("smoke_" if a.smoke else "") + run_name
     cell = a.out_root / name
@@ -174,7 +189,7 @@ def main() -> None:
     (cell / "settings.sh").write_text(settings_sh(name, cell, mix, steps, epochs, ckpt_freq, a.seed, a.smoke))
 
     info = {
-        "name": name, "source": a.source, "share": a.share,
+        "name": name, "source": a.source, "share": a.share, "scheme": a.scheme,
         "alpha_planned": (gen_gpu_h + a.share * train_gpu_h) / (gen_gpu_h + train_gpu_h),
         "C": a.C, "seed": a.seed, "smoke": a.smoke,
         "mix": str(mix), "mix_tokens": M, "token_share": manifest["token_share"],

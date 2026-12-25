@@ -7,6 +7,9 @@ Reads the selection written by plan_shares.py (DATA/<source>/selection/share_<s>
 prompt takes its rollout) and the scan order (DATA/<source>/order.npy; only its first keep_rows
 prompts if inputs/<source>.json sets keep_rows), and writes DATA/<source>/mixes/share_<s>/ with
 (--alpha <a> builds a first-design mix instead: selection/alpha_<a>.npy -> mixes/alpha_<a>/)
+--rollouts-from DIR takes each rollout row from another paired dataset (matched by source_row), for
+example a new rollout sample of the same prompts (regen experiment; give --out). The original rows
+and everything else stay the same.
   Arrow shards   input_ids int32, loss_mask int64, seq_len, source_row (the source's row index of the prompt)   (torch format, as the trainer expects)
   token_freq.pt/.json, d2t-32000.npy, t2d-32000.npy   the draft vocabulary of THIS mix (from the supervised tokens of all its rows)
   is_rollout.npy  per mix row, mix_manifest.json
@@ -86,7 +89,7 @@ def merge(out: Path, args, inp, order, is_roll) -> None:
                     token_share=tot["rollout_tokens"] / tot["tokens"], supervised_tokens=tot["supervised"], limit=args.limit,
                     is_rollout_sha256=hashlib.sha256(is_roll.tobytes()).hexdigest(), order_sha256=hashlib.sha256(order.tobytes()).hexdigest(),
                     paired=str(paths.PROJECT_ROOT / inp["paired"]), parts=args.parts, seconds=sum(i["seconds"] for i in infos),
-                    clip_to_orig=args.clip_to_orig, clipped_rows=tot["clipped_rows"], short_rows=tot["short_rows"], orig_tokens_same_rows=tot["orig_tokens_same_rows"])
+                    rollouts_from=str(args.rollouts_from) if args.rollouts_from else None, clip_to_orig=args.clip_to_orig, clipped_rows=tot["clipped_rows"], short_rows=tot["short_rows"], orig_tokens_same_rows=tot["orig_tokens_same_rows"])
     (out / MARKER).write_text(json.dumps(manifest, indent=1))
     shutil.rmtree(parts_dir)
     print(json.dumps(manifest))
@@ -104,6 +107,7 @@ def main() -> None:
     ap.add_argument("--parts", type=int, default=1)
     ap.add_argument("--part", type=int)
     ap.add_argument("--merge", action="store_true")
+    ap.add_argument("--rollouts-from", type=Path, help="a paired dataset with new rollouts of (some of) the same prompts")
     args = ap.parse_args()
     assert args.parts >= 1 and (args.parts == 1 or args.merge or args.part is not None), "--parts K needs --part i or --merge"
 
@@ -126,6 +130,21 @@ def main() -> None:
     source_row, orig_len, tg_len = (np.asarray(meta[k], dtype=np.int64) for k in ("source_row", "orig_len", "tg_len"))
     ds_tg = paired.select_columns(["tg_input_ids", "tg_loss_mask"])
     ds_orig = paired.select_columns(["orig_input_ids", "orig_loss_mask"])
+    tg_row = np.arange(len(paired))                                       # where each paired row's rollout is read
+    if args.rollouts_from:                                                # rollouts from another sample of the same prompts
+        other = load_from_disk(str(args.rollouts_from))
+        other_meta = other.select_columns(["source_row", "tg_len", "status"]).with_format("numpy")[:]
+        position = {int(r): k for k, r in enumerate(other_meta["source_row"])}
+        needed = [int(i) for i in order[is_roll]]
+        missing = [i for i in needed if int(source_row[i]) not in position]
+        if missing:
+            raise SystemExit(f"{args.rollouts_from} lacks the rollouts of {len(missing)} rollout prompts of this mix (first paired row {missing[0]})")
+        tg_row = np.full(len(paired), -1, dtype=np.int64)
+        tg_len = tg_len.copy()
+        for i in needed:
+            tg_row[i] = position[int(source_row[i])]
+            tg_len[i] = int(other_meta["tg_len"][tg_row[i]])
+        ds_tg = other.select_columns(["tg_input_ids", "tg_loss_mask"])
 
     out = args.out or (src_dir / "mixes" / key)
     if out.exists():
@@ -152,7 +171,9 @@ def main() -> None:
     rng = np.random.default_rng(args.part or 0)
     for k in (lo + rng.choice(hi - lo, size=min(PROMPT_CHECK, hi - lo), replace=False)).tolist():   # both versions of a prompt must share the prompt
         i = int(order[k])
-        a, b = ds_orig[i], ds_tg[i]
+        if tg_row[i] < 0:                                                 # no rollout of this prompt in --rollouts-from (an original row)
+            continue
+        a, b = ds_orig[i], ds_tg[int(tg_row[i])]
         p, q = first_supervised(a["orig_loss_mask"]), first_supervised(b["tg_loss_mask"])
         if p != q or list(a["orig_input_ids"][:p]) != list(b["tg_input_ids"][:q]):
             raise SystemExit(f"mix row {k} (paired row {i}): the prompts of the two versions differ")
@@ -165,7 +186,7 @@ def main() -> None:
             stop = min(start + BLOCK, hi)
             idx = order[start:stop].tolist()
             roll = is_roll[start:stop]
-            got_tg = ds_tg[[i for i, r in zip(idx, roll) if r]] if roll.any() else None
+            got_tg = ds_tg[[int(tg_row[i]) for i, r in zip(idx, roll) if r]] if roll.any() else None
             got_orig = ds_orig[[i for i, r in zip(idx, roll) if not r]] if (~roll).any() else None
             at_tg = at_orig = 0
             for i, r in zip(idx, roll):
@@ -186,7 +207,7 @@ def main() -> None:
                 yield {"input_ids": ids, "loss_mask": mask, "seq_len": len(ids), "source_row": int(source_row[i])}
 
     features = Features({"input_ids": Sequence(Value("int32")), "loss_mask": Sequence(Value("int64")), "seq_len": Value("int64"), "source_row": Value("int64")})
-    cache = out.parent / (f".gen_cache_{key}" + (f"_p{args.part}" if args.parts > 1 else ""))
+    cache = out.parent / (f".gen_cache_{out.name}" + (f"_p{args.part}" if args.parts > 1 else ""))   # one per output: passes of one share are built at once
     shutil.rmtree(cache, ignore_errors=True)
     started = time.time()
     ds = Dataset.from_generator(rows, features=features, cache_dir=str(cache))
@@ -205,7 +226,7 @@ def main() -> None:
                     token_share=totals["rollout_tokens"] / totals["tokens"], supervised_tokens=totals["supervised"], limit=args.limit,
                     is_rollout_sha256=hashlib.sha256(is_roll.tobytes()).hexdigest(), order_sha256=hashlib.sha256(order.tobytes()).hexdigest(),
                     paired=str(paths.PROJECT_ROOT / inp["paired"]), seconds=round(time.time() - started),
-                    clip_to_orig=args.clip_to_orig, clipped_rows=totals["clipped_rows"], short_rows=totals["short_rows"], orig_tokens_same_rows=totals["orig_tokens_same_rows"])
+                    rollouts_from=str(args.rollouts_from) if args.rollouts_from else None, clip_to_orig=args.clip_to_orig, clipped_rows=totals["clipped_rows"], short_rows=totals["short_rows"], orig_tokens_same_rows=totals["orig_tokens_same_rows"])
     (out / MARKER).write_text(json.dumps(manifest, indent=1))
     print(json.dumps(manifest))
 

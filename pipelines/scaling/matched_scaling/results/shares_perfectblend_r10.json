@@ -1,0 +1,70 @@
+{
+ "source": "perfectblend_r10",
+ "N": 1358785,
+ "rows_used": 590548,
+ "shares": [
+  {
+   "share": 0.0,
+   "token_share": 0.0,
+   "rollout_rows": 0,
+   "row_share": 0.0,
+   "T_gen": 0,
+   "T_orig": 303709462,
+   "M": 303709462
+  },
+  {
+   "share": 0.05,
+   "token_share": 0.050005736538617264,
+   "rollout_rows": 2103,
+   "row_share": 0.003561099182454263,
+   "T_gen": 15931730,
+   "T_orig": 302666317,
+   "M": 318598047
+  },
+  {
+   "share": 0.1,
+   "token_share": 0.1000041867467457,
+   "rollout_rows": 4384,
+   "row_share": 0.00742361332186376,
+   "T_gen": 33497577,
+   "T_orig": 301464169,
+   "M": 334961746
+  },
+  {
+   "share": 0.2,
+   "token_share": 0.20006799432245587,
+   "rollout_rows": 9687,
+   "row_share": 0.01640340835969303,
+   "T_gen": 74711627,
+   "T_orig": 298719552,
+   "M": 373431179
+  },
+  {
+   "share": 0.35,
+   "token_share": 0.35000379231869905,
+   "rollout_rows": 20599,
+   "row_share": 0.03488116122652181,
+   "T_gen": 157802266,
+   "T_orig": 293056466,
+   "M": 450858732
+  },
+  {
+   "share": 0.5,
+   "token_share": 0.5000149926498237,
+   "rollout_rows": 37085,
+   "row_share": 0.06279760493643192,
+   "T_gen": 284564635,
+   "T_orig": 284547570,
+   "M": 569112205
+  },
+  {
+   "share": 1.0,
+   "token_share": 1.0,
+   "rollout_rows": 590548,
+   "row_share": 1.0,
+   "T_gen": 4499405051,
+   "T_orig": 0,
+   "M": 4499405051
+  }
+ ]
+}

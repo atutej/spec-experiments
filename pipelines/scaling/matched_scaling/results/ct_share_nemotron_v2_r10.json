@@ -1,0 +1,163 @@
+{
+ "0": {
+  "ct_gpuh_per_btok": 12.674656638753278,
+  "ct_steady_gpuh_per_btok": 11.971984091992256,
+  "cells": [
+   {
+    "cell": "nemotron_v2_sg0_C12_s0",
+    "C": 12.0,
+    "ct_mean": 12.50040942992049,
+    "ct_steady": 11.971984091992256,
+    "stall_share": 0.000978633175664655
+   },
+   {
+    "cell": "nemotron_v2_sg0_C24_s0",
+    "C": 24.0,
+    "ct_mean": 13.558515437921141,
+    "ct_steady": 11.831896909566566,
+    "stall_share": 0.013539967373572593
+   },
+   {
+    "cell": "nemotron_v2_sg0_C6_s0",
+    "C": 6.0,
+    "ct_mean": 12.674656638753278,
+    "ct_steady": 12.150533324995529,
+    "stall_share": 0.0009564801530368245
+   }
+  ],
+  "ct_size_gpuh_per_btok": 14.261751807882952
+ },
+ "0.05": {
+  "ct_gpuh_per_btok": 15.985342642285767,
+  "ct_steady_gpuh_per_btok": 12.215075655687698,
+  "cells": [
+   {
+    "cell": "nemotron_v2_sg0.05_C12_s0",
+    "C": 12.0,
+    "ct_mean": 14.376562514158564,
+    "ct_steady": 12.215075655687698,
+    "stall_share": 0.015011119347664937
+   },
+   {
+    "cell": "nemotron_v2_sg0.05_C24_s0",
+    "C": 24.0,
+    "ct_mean": 15.985342642285767,
+    "ct_steady": 12.092280615343553,
+    "stall_share": 0.035489251297257225
+   },
+   {
+    "cell": "nemotron_v2_sg0.05_C6_s0",
+    "C": 6.0,
+    "ct_mean": 17.9037864732819,
+    "ct_steady": 12.241823090218109,
+    "stall_share": 0.057692307692307696
+   }
+  ],
+  "ct_size_gpuh_per_btok": 14.551337186661854
+ },
+ "0.1": {
+  "ct_gpuh_per_btok": 14.884223522335056,
+  "ct_steady_gpuh_per_btok": 12.462921821465372,
+  "cells": [
+   {
+    "cell": "nemotron_v2_sg0.1_C12_s0",
+    "C": 12.0,
+    "ct_mean": 15.065494996730024,
+    "ct_steady": 12.515589843750957,
+    "stall_share": 0.017723102585487906
+   },
+   {
+    "cell": "nemotron_v2_sg0.1_C6_s0",
+    "C": 6.0,
+    "ct_mean": 14.702952047940087,
+    "ct_steady": 12.410253799179786,
+    "stall_share": 0.015151515151515152
+   }
+  ],
+  "ct_size_gpuh_per_btok": 14.846586535115371
+ },
+ "0.2": {
+  "ct_gpuh_per_btok": 19.18280111600708,
+  "ct_steady_gpuh_per_btok": 12.97851869183738,
+  "cells": [
+   {
+    "cell": "nemotron_v2_sg0.2_C12_s0",
+    "C": 12.0,
+    "ct_mean": 15.393401214136587,
+    "ct_steady": 12.851623174737647,
+    "stall_share": 0.01322271195229453
+   },
+   {
+    "cell": "nemotron_v2_sg0.2_C6_s0",
+    "C": 6.0,
+    "ct_mean": 22.972201017877577,
+    "ct_steady": 13.105414208937114,
+    "stall_share": 0.10424710424710425
+   }
+  ],
+  "ct_size_gpuh_per_btok": 15.460796722972638
+ },
+ "0.35": {
+  "ct_gpuh_per_btok": 22.31301846115246,
+  "ct_steady_gpuh_per_btok": 14.56923242534526,
+  "cells": [
+   {
+    "cell": "nemotron_v2_sg0.35_C12_s0",
+    "C": 12.0,
+    "ct_mean": 15.72691022882471,
+    "ct_steady": 14.298078336136127,
+    "stall_share": 0.0010312822275696115
+   },
+   {
+    "cell": "nemotron_v2_sg0.35_C6_s0",
+    "C": 6.0,
+    "ct_mean": 28.899126693480213,
+    "ct_steady": 14.840386514554394,
+    "stall_share": 0.14701378254211334
+   }
+  ],
+  "ct_size_gpuh_per_btok": 17.355751167479006
+ },
+ "0.5": {
+  "ct_gpuh_per_btok": 21.59929803793058,
+  "ct_steady_gpuh_per_btok": 16.56025443601976,
+  "cells": [
+   {
+    "cell": "nemotron_v2_sg0.5_C12_s0",
+    "C": 12.0,
+    "ct_mean": 25.064283559359634,
+    "ct_steady": 16.961429436258804,
+    "stall_share": 0.09945217024863043
+   },
+   {
+    "cell": "nemotron_v2_sg0.5_C6_s0",
+    "C": 6.0,
+    "ct_mean": 18.134312516501527,
+    "ct_steady": 16.159079435780715,
+    "stall_share": 0.015057573073516387
+   }
+  ],
+  "ct_size_gpuh_per_btok": 19.727577052151272
+ },
+ "1": {
+  "ct_gpuh_per_btok": 24.547354979545027,
+  "ct_steady_gpuh_per_btok": 20.383012337862255,
+  "cells": [
+   {
+    "cell": "nemotron_v2_sg1_C12_s0",
+    "C": 12.0,
+    "ct_mean": 25.686177900390515,
+    "ct_steady": 20.383012337862255,
+    "stall_share": 0.06224899598393574
+   },
+   {
+    "cell": "nemotron_v2_sg1_C6_s0",
+    "C": 6.0,
+    "ct_mean": 23.40853205869954,
+    "ct_steady": 20.383012337862255,
+    "stall_share": 0.048407643312101914
+   }
+  ],
+  "ct_size_gpuh_per_btok": 24.281477558431387
+ }
+}

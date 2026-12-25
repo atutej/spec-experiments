@@ -1,0 +1,11 @@
+{
+ "source": "datakit_r10",
+ "paired": "runs/matched_regen/datakit_full/paired",
+ "n": 1358785,
+ "r_train_tok_per_gpuh": 47500000.0,
+ "g_rows_per_gpuh": 2790,
+ "provenance": "r_train: 380M tokens per two-node hour (prior training runs, 120.2k tokens per step at 1.14 s); g: measured generation rate of the full 1,358,785-row run (about 3.1 rows/s per node)",
+ "keep_rows": 23533,
+ "subset_of": "datakit",
+ "subset_note": "the first 23,533 prompts of datakit's scan order, so that its original-only run makes 10 epochs at C = 48 GPU-h (original tokens 0.166B, ct(0) = 28.83 GPU-h per B tokens)"
+}

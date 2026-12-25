@@ -95,6 +95,26 @@ Two optional keys change how the mixes are built:
 | `sizing_prices.json` | the training price every trained run was sized with |
 | `figures/explore/` | the plots (not in git) |
 
+## Regen experiment (reuse vs regen)
+
+Compares two ways of training for more than one epoch over a mix:
+- **reuse:** every epoch uses the same rollout of each rollout prompt (as in the main grid); generation is paid once:
+  `C = c_train·D + c_gen·T_gen·min(D/M, 1)`
+- **regen:** epoch j uses a new rollout (sample j) of each rollout prompt; generation is paid every epoch: `C = c_train·D + c_gen·s·D`
+
+Each source gets a smaller pool (`inputs/<source>_r10.json`, built with `tools/make_subset_source.py`) so that the largest budget
+(C = 48) makes about 10 epochs. All 7 shares at C = 6, 12, 24, 36, 48; a regen run exists only where its reuse run repeats rollouts
+(share > 0 and more than one epoch). 105 reuse + 62 regen runs.
+
+1. `tools/plan_regen.py`: epochs per mix, and which prompts need new rollouts (`results/regen_<source>.json`, row lists per sample).
+2. `tools/launch_regen_samples.py`: generates samples 2–10 with `matched_regen` (`--rows-file`), staggered.
+3. `tools/build_mix.py --rollouts-from`: the mix of each sample; `tools/build_unrolled.py` (`build_unrolled.sbatch`): K epochs in a row
+   as one dataset (`unrolled/reuse_share_s`, `unrolled/regen_share_s`; the trainer shuffles them).
+4. `tools/make_cell.py --scheme reuse|regen`: the runs (`<source>_r10_sg<s>_C<C>_reuse|regen_s0`).
+5. `tools/queue_runner.py <name> <run lists> --max-active N --eval-jobs N`: submits training (longest first, staggered start-ups),
+   resumes jobs cut by their time limit, cancels jobs stuck without a step, and queues SPEED-Bench evals. Failed jobs are only reported.
+6. `tools/collect_results.py <source>_r10`: `results/pb10_cells.csv`, `nem10_cells.csv`, `dk10_cells.csv` (column `scheme`).
+
 ## `archive/`
 
 This is earlier work, kept for the record and no longer used by the pipeline above. See

@@ -1,0 +1,8 @@
+{
+ "source": "nemotron_v2_r10",
+ "N": 1358785,
+ "cg": 3.7827697095792305e-08,
+ "note": "cg copied from plan_nemotron_v2.json; the first 241,789 prompts of nemotron_v2's scan order, so that its original-only run makes 10 epochs at C = 48 GPU-h (original tokens 0.337B, ct(0) = 14.26 GPU-h per B tokens)",
+ "mixes": [],
+ "cells": []
+}

@@ -1,0 +1,131 @@
+{
+ "source": "datakit_r10",
+ "C": 48,
+ "cg": 3.7794884952256976e-08,
+ "mixes": [
+  {
+   "share": 0.0,
+   "ct_gpuh_per_btok": 28.83491132888775,
+   "M": 166469953,
+   "T_gen": 0,
+   "reuse_passes": 9.999695147462308,
+   "reuse_K": 10,
+   "regen": false
+  },
+  {
+   "share": 0.05,
+   "ct_gpuh_per_btok": 28.336730998415963,
+   "M": 168691085,
+   "T_gen": 8436801,
+   "reuse_passes": 9.97481108338732,
+   "reuse_K": 10,
+   "regen": true,
+   "regen_passes": 9.413726997315104,
+   "regen_K": 10
+  },
+  {
+   "share": 0.1,
+   "ct_gpuh_per_btok": 28.626969303671043,
+   "M": 170594964,
+   "T_gen": 17058186,
+   "reuse_passes": 9.696765693016014,
+   "reuse_K": 10,
+   "regen": true,
+   "regen_passes": 8.682473529329775,
+   "regen_K": 9
+  },
+  {
+   "share": 0.2,
+   "ct_gpuh_per_btok": 29.17158411027674,
+   "M": 175212067,
+   "T_gen": 35057575,
+   "reuse_passes": 9.131882777542277,
+   "reuse_K": 10,
+   "regen": true,
+   "regen_passes": 7.45846852893566,
+   "regen_K": 8
+  },
+  {
+   "share": 0.35,
+   "ct_gpuh_per_btok": 29.224672408373568,
+   "M": 182755776,
+   "T_gen": 63962728,
+   "reuse_passes": 8.534492886512869,
+   "reuse_K": 9,
+   "regen": true,
+   "regen_passes": 6.186755394146973,
+   "regen_K": 7
+  },
+  {
+   "share": 0.5,
+   "ct_gpuh_per_btok": 29.29342423507518,
+   "M": 190495416,
+   "T_gen": 95253897,
+   "reuse_passes": 7.956594453949663,
+   "reuse_K": 8,
+   "regen": true,
+   "regen_passes": 5.228678884508502,
+   "regen_K": 6
+  },
+  {
+   "share": 1.0,
+   "ct_gpuh_per_btok": 29.515716635856705,
+   "M": 222838572,
+   "T_gen": 222838572,
+   "reuse_passes": 6.017393454646264,
+   "reuse_K": 7,
+   "regen": true,
+   "regen_passes": 3.200128359632618,
+   "regen_K": 4
+  }
+ ],
+ "new_samples": [
+  {
+   "sample": 2,
+   "rows": 23533,
+   "est_tokens": 222838572
+  },
+  {
+   "sample": 3,
+   "rows": 23533,
+   "est_tokens": 222838572
+  },
+  {
+   "sample": 4,
+   "rows": 23533,
+   "est_tokens": 222838572
+  },
+  {
+   "sample": 5,
+   "rows": 15239,
+   "est_tokens": 145129059
+  },
+  {
+   "sample": 6,
+   "rows": 15239,
+   "est_tokens": 145129059
+  },
+  {
+   "sample": 7,
+   "rows": 10090,
+   "est_tokens": 95584615
+  },
+  {
+   "sample": 8,
+   "rows": 5475,
+   "est_tokens": 52559062
+  },
+  {
+   "sample": 9,
+   "rows": 2531,
+   "est_tokens": 24193585
+  },
+  {
+   "sample": 10,
+   "rows": 837,
+   "est_tokens": 8436801
+  }
+ ],
+ "est_new_tokens": 1139547897,
+ "est_generation_gpuh": 43.069081664701386
+}

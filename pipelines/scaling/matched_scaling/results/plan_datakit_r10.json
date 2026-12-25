@@ -1,0 +1,8 @@
+{
+ "source": "datakit_r10",
+ "N": 1358785,
+ "cg": 3.7794884952256976e-08,
+ "note": "cg copied from plan_datakit.json; the first 23,533 prompts of datakit's scan order, so that its original-only run makes 10 epochs at C = 48 GPU-h (original tokens 0.166B, ct(0) = 28.83 GPU-h per B tokens)",
+ "mixes": [],
+ "cells": []
+}

@@ -2,13 +2,14 @@
 
     python3 tools/collect_results.py perfectblend|nemotron_v2|datakit|datakit_small
 
-Runs: the names listed in CELLS/<prefix>_wave0.txt ... _wave3.txt (prefix pb, nem, dk, dks).
+Runs: the names listed in CELLS/<prefix>_wave0.txt, _wave1.txt, ... (prefix pb, nem, dk, dks).
 For each run:
   from cell.json         share, alpha_planned, C_target (the budget), steps, epochs
   from the training log  measured cost: train_gpuh (all logged step times, 8 GPUs), gen_gpuh
                          (generation price x rollout tokens, paid once), cost_gpuh = their sum,
                          dev_pct = cost vs budget, steady_cost (median step time x steps + gen),
                          step0_s (first step), stall_pct (time in steps over 3 s)
+  scheme                grid (main grid) or reuse/regen (regen experiment, *_r10 sources)
   from SPEED-Bench       A = the Overall acceptance length (EVAL/<batch>/<run>/speed_bench_report.csv)
 Writes results/<prefix>_cells.csv and prints a summary.
 """
@@ -24,7 +25,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from paths import CELLS, EVAL, RESULTS, SLURM_LOGS  # noqa: E402
 
-PREFIX = {"perfectblend": "pb", "nemotron_v2": "nem", "datakit": "dk", "datakit_small": "dks"}
+PREFIX = {"perfectblend": "pb", "nemotron_v2": "nem", "datakit": "dk", "datakit_small": "dks",
+          "perfectblend_r10": "pb10", "nemotron_v2_r10": "nem10", "datakit_r10": "dk10"}   # *_r10: the regen experiment
 COLUMNS = ["cell", "share", "alpha_planned", "C_target", "steps", "epochs", "trained", "train_gpuh", "gen_gpuh",
            "cost_gpuh", "dev_pct", "steady_cost", "step0_s", "stall_pct", "A"]
 GPUS = 8
@@ -36,11 +38,11 @@ def gpu_hours(ms: float) -> float:
 
 
 def run_names(prefix: str):
+    """Run names from CELLS/<prefix>_wave0.txt, _wave1.txt, ... in wave order."""
+    waves = sorted(CELLS.glob(f"{prefix}_wave*.txt"), key=lambda f: int(re.search(r"_wave(\d+)\.txt$", f.name).group(1)))
     names = []
-    for i in range(4):
-        wave = CELLS / f"{prefix}_wave{i}.txt"
-        if wave.exists():
-            names += [Path(line.strip()).name for line in open(wave) if line.strip()]
+    for wave in waves:
+        names += [Path(line.strip()).name for line in open(wave) if line.strip()]
     return names
 
 
@@ -74,12 +76,15 @@ def main():
     for name in run_names(prefix):
         run = json.loads((CELLS / name / "cell.json").read_text())
         trained = (CELLS / name / "work/checkpoints" / run["final_checkpoint"] / "model.safetensors").exists()
-        row = dict(cell=name, share=run["share"], alpha_planned=round(run["alpha_planned"], 3), C_target=run["C"],
+        row = dict(cell=name, scheme=run.get("scheme", "grid"), share=run["share"], alpha_planned=round(run["alpha_planned"], 3), C_target=run["C"],
                    steps=run["steps"], epochs=round(run["e"], 2), trained=trained)
         times = step_times_ms(name)
         if trained and len(times) >= 0.9 * run["steps"]:
             mix = mixes[run["share"]]
-            gen = cg * mix["T_gen"] * min(run["D_tokens"] / mix["M"], 1)
+            if run.get("scheme") == "regen":                        # regen experiment: a new rollout for every rollout token trained on
+                gen = cg * run["share"] * run["D_tokens"]
+            else:                                                   # rollouts generated once
+                gen = cg * mix["T_gen"] * min(run["D_tokens"] / mix["M"], 1)
             train = gpu_hours(sum(times)) * run["steps"] / len(times)   # scaled to the planned steps
             row.update(
                 train_gpuh=round(train, 2),
@@ -93,11 +98,12 @@ def main():
             )
         rows.append(row)
 
+    columns = COLUMNS if all(r["scheme"] == "grid" for r in rows) else COLUMNS[:1] + ["scheme"] + COLUMNS[1:]
     with open(RESULTS / f"{prefix}_cells.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS)
+        w = csv.DictWriter(f, fieldnames=columns)
         w.writeheader()
         for r in rows:
-            w.writerow({k: r.get(k, "") for k in COLUMNS})
+            w.writerow({k: r.get(k, "") for k in columns})
 
     print(f"{'cell':27s} {'C*':>3s} {'epochs':>6s} | {'cost':>6s} {'dev':>5s} {'steady':>6s} {'step0':>5s} {'stall':>5s} | {'A':>5s}")
     for r in rows:

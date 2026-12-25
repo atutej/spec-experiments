@@ -1,0 +1,8 @@
+{
+ "source": "perfectblend_r10",
+ "N": 1358785,
+ "cg": 4.474418705672463e-08,
+ "note": "cg copied from plan_perfectblend.json; the first 590,548 prompts of perfectblend's scan order, so that its original-only run makes 10 epochs at C = 48 GPU-h (original tokens 0.304B, ct(0) = 15.80 GPU-h per B tokens)",
+ "mixes": [],
+ "cells": []
+}

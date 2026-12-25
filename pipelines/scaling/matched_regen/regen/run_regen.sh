@@ -39,5 +39,5 @@ echo "node $NODE_RANK: vLLM ready after ${SECONDS}s; regenerating shard $NODE_RA
 use_env speculators
 python "$TOOL" regen --dataset "$SOURCE_DATA" --train-ratio "$TRAIN_RATIO" --num "$ROWS" --seed "$SEED" --shard "$NODE_RANK" --num-shards "$NNODES" \
     --endpoint "http://127.0.0.1:${VLLM_PORT}" --model "$MODEL" --out-dir "$PARTS_DIR" --concurrency "$REGEN_CONCURRENCY" \
-    --max-new-tokens "$REGEN_MAX_NEW_TOKENS" --max-total-len "$SEQ_LENGTH" 2>&1 | tee -a "$LOG_DIR/regen_n$NODE_RANK.log"
+    --max-new-tokens "$REGEN_MAX_NEW_TOKENS" --max-total-len "$SEQ_LENGTH" ${ROWS_FILE:+--rows-file "$ROWS_FILE"} 2>&1 | tee -a "$LOG_DIR/regen_n$NODE_RANK.log"
 stop_server

@@ -1,0 +1,11 @@
+{
+ "source": "nemotron_v2_r10",
+ "paired": "runs/matched_regen/nemotron_v2_full/paired",
+ "n": 1358785,
+ "r_train_tok_per_gpuh": 47500000.0,
+ "g_rows_per_gpuh": 6606,
+ "provenance": "r_train: as for datakit (placeholder; per-mix ct is measured); g: measured generation rate of the full 1,358,785-row run (mean 7.34 rows/s per node over the 8 nodes)",
+ "keep_rows": 241789,
+ "subset_of": "nemotron_v2",
+ "subset_note": "the first 241,789 prompts of nemotron_v2's scan order, so that its original-only run makes 10 epochs at C = 48 GPU-h (original tokens 0.337B, ct(0) = 14.26 GPU-h per B tokens)"
+}

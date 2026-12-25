@@ -7,6 +7,7 @@
 #SBATCH --exclusive
 #SBATCH -p gpu
 #SBATCH -A CCR24067
+#SBATCH --exclude=c127-023
 #SBATCH -o /scratch/09749/atutej/marin_speculator/logs/slurm/%x-%j.out
 set -uo pipefail
 CELL_DIR=$(cd "${CELL_DIR:?set CELL_DIR to the cell folder}" && pwd)

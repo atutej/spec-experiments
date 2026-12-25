@@ -91,9 +91,13 @@ start_hidden_state_server() {  # mooncake_master + the hidden-state vLLM on VLLM
     # and the other DP worker compiled into it; the same failure Vista had). /tmp is local to each node; the shared cache (about 2 GB) seeds it so the warm kernels are not recompiled.
     local hs_cache="/tmp/${USER}_hs_cache_${SLURM_JOB_ID:-nojob}" d
     mkdir -p "$hs_cache"
-    for d in triton vllm flashinfer; do
+    # 2026-12-24: the shared vllm cache is no longer copied. It grows with every job (torch.compile artifacts), and copying it took one node
+    # 25-50 min (jobs 155297, 155260, 154030), so the other node's torchrun rendezvous (30 min) timed out. Each server now compiles into an
+    # empty node-local vllm cache (a few minutes); only the small triton and flashinfer caches are copied.
+    for d in triton flashinfer; do
         [[ -e "$hs_cache/$d" ]] || { [[ -d "$PROJECT_ROOT/cache/$d" ]] && cp -a "$PROJECT_ROOT/cache/$d" "$hs_cache/$d" 2>/dev/null; } || mkdir -p "$hs_cache/$d"
     done
+    mkdir -p "$hs_cache/vllm"
     mkdir -p "$hs_cache/inductor"
     export TRITON_CACHE_DIR="$hs_cache/triton" VLLM_CACHE_ROOT="$hs_cache/vllm" FLASHINFER_WORKSPACE_BASE="$hs_cache/flashinfer" TORCHINDUCTOR_CACHE_DIR="$hs_cache/inductor"
     echo "server caches (node-local, seeded from the shared ones): $hs_cache"
